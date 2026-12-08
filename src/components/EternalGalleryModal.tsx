@@ -308,8 +308,16 @@ export function EternalGalleryModal({
     }
     const preset =
       ATELIER_PRESETS.find((p) => p.id === inspectPublicExhibit.presetId) || ATELIER_PRESETS[0];
+    const structMeta = STRUCTURE_MAP[inspectPublicExhibit.structure];
     return {
-      box: preset.box,
+      box: {
+        ...preset.box,
+        structure: inspectPublicExhibit.structure,
+        widthMm: structMeta?.defaultDims.widthMm ?? preset.box.widthMm,
+        depthMm: structMeta?.defaultDims.depthMm ?? preset.box.depthMm,
+        heightMm: structMeta?.defaultDims.heightMm ?? preset.box.heightMm,
+        boxTitle: inspectPublicExhibit.title.split('·')[0]?.trim() || preset.box.boxTitle,
+      },
       stems: preset.stems,
       pureBloomMode: preset.id === 'pure_monet_blooms',
       atmosphere: inspectPublicExhibit.atmosphere || 'morning',

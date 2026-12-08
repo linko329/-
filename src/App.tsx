@@ -153,6 +153,11 @@ export function App() {
     defaultPreset.stems.map((s) => ({ ...s }))
   );
   const [activePresetId, setActivePresetId] = useState<string>(defaultPreset.id);
+  /** 用户一旦开始亲手插花、AI 配花、改刻字/配色或载入作品，切换四时/圣诞氛围就只换光影与音乐，绝不覆写用户花束与装扮 */
+  const [isCustomBouquet, setIsCustomBouquet] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    return window.location.hash.includes('gift=') || window.location.pathname === '/pay/return';
+  });
   const [pureBloomMode, setPureBloomMode] = useState<boolean>(() => {
     if (typeof window === 'undefined') return false;
     const p = new URLSearchParams(window.location.search);
@@ -270,6 +275,14 @@ export function App() {
     activePresetId: string;
     pureBloomMode: boolean;
   } | null>(null);
+  const undoSnapshotRef = useRef<{
+    box: BoxConfig;
+    stems: FlowerStemPlacement[];
+    atmosphere: AtmosphereMode;
+    pureBloomMode: boolean;
+    activePresetId: string;
+    isCustomBouquet: boolean;
+  } | null>(null);
 
   const [curtainSignal, setCurtainSignal] = useState<number>(0);
   const holdCurtain = useMemo(() => {
@@ -282,7 +295,12 @@ export function App() {
   });
   const [isRecipientGift, setIsRecipientGift] = useState<boolean>(false);
   const [activeDrawer, setActiveDrawer] = useState<'archive' | 'metrics' | null>(null);
-  const [toastMsg, setToastMsg] = useState<string | null>(null);
+  const [toastState, setToastState] = useState<{
+    id: number;
+    message: string;
+    actionLabel?: string;
+    onAction?: () => void;
+  } | null>(null);
   const [musicOn, setMusicOn] = useState<boolean>(false);
   const [copiedGiftLink, setCopiedGiftLink] = useState<boolean>(false);
 
@@ -370,15 +388,24 @@ export function App() {
   const isCurrentUnlocked = Boolean(currentDesignId && unlockedDesignIds.includes(currentDesignId));
   const isDusk = atmosphere === 'dusk' || atmosphere === 'christmas';
 
-  const showToast = useCallback((msg: string) => {
-    setToastMsg(msg);
-  }, []);
+  const showToast = useCallback(
+    (msg: string, action?: { label: string; onClick: () => void }) => {
+      setToastState({
+        id: Date.now() + Math.random(),
+        message: msg,
+        actionLabel: action?.label,
+        onAction: action?.onClick,
+      });
+    },
+    []
+  );
 
   useEffect(() => {
-    if (!toastMsg) return;
-    const t = window.setTimeout(() => setToastMsg(null), 3200);
+    if (!toastState) return;
+    const duration = toastState.onAction ? 6500 : 3200;
+    const t = window.setTimeout(() => setToastState(null), duration);
     return () => window.clearTimeout(t);
-  }, [toastMsg]);
+  }, [toastState]);
 
   const refreshServerState = useCallback(async () => {
     try {
@@ -411,6 +438,7 @@ export function App() {
         setAtmosphere(hashGift.atmosphere);
       }
       setActivePresetId('');
+      setIsCustomBouquet(true);
       setIsRecipientGift(true);
       setUnboxOpen(true);
     } else if (window.location.pathname === '/pay/return') {
@@ -425,6 +453,7 @@ export function App() {
           if (draft?.atmosphere) setAtmosphere(draft.atmosphere);
           if (typeof draft?.activePresetId === 'string') setActivePresetId(draft.activePresetId);
           if (draft?.designId) setCurrentDesignId(draft.designId);
+          setIsCustomBouquet(true);
         }
       } catch {
         // ignore storage parse error
@@ -478,11 +507,39 @@ export function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isPlayingFold]);
 
+  const captureUndoSnapshot = () => {
+    undoSnapshotRef.current = {
+      box: { ...box },
+      stems: stems.map((s) => ({ ...s })),
+      atmosphere,
+      pureBloomMode,
+      activePresetId,
+      isCustomBouquet,
+    };
+  };
+
+  const restoreUndoSnapshot = () => {
+    const snap = undoSnapshotRef.current;
+    if (!snap) return;
+    undoSnapshotRef.current = null;
+    preChristmasRef.current = null;
+    setBox({ ...snap.box });
+    setStems(snap.stems.map((s) => ({ ...s })));
+    setAtmosphere(snap.atmosphere);
+    setPureBloomMode(snap.pureBloomMode);
+    setActivePresetId(snap.activePresetId);
+    setIsCustomBouquet(snap.isCustomBouquet);
+    showToast('已撤回，恢复你刚刚的花束与装扮');
+  };
+
   const applyPreset = (preset: AtelierPreset) => {
+    const hadCustom = isCustomBouquet;
+    if (hadCustom) captureUndoSnapshot();
     preChristmasRef.current = null;
     setBox({ ...preset.box });
     setStems(preset.stems.map((s) => ({ ...s })));
     setActivePresetId(preset.id);
+    setIsCustomBouquet(false);
     setPureBloomMode(preset.id === 'pure_monet_blooms');
     if (preset.id === 'noel_paris') {
       setAtmosphere('christmas');
@@ -491,10 +548,13 @@ export function App() {
     }
     setCurrentDesignId(null);
     setFoldProgress(1);
-    showToast(`已切换馆藏样匣《${preset.name}》`);
+    showToast(
+      `已切换馆藏样匣《${preset.name}》`,
+      hadCustom ? { label: '撤销', onClick: restoreUndoSnapshot } : undefined
+    );
   };
 
-  /** 进入圣诞主题前快照当前莫奈花束，切回莫奈天光时完整还原花朵与配色 */
+  /** 进入圣诞预设前快照当前莫奈预设，切回莫奈天光时完整还原（仅纯预设观赏态生效） */
   const snapshotMonetBeforeChristmas = () => {
     if (atmosphere !== 'christmas' && activePresetId !== 'noel_paris') {
       preChristmasRef.current = {
@@ -523,6 +583,7 @@ export function App() {
     }));
     setStems(noelPreset.stems.map((s) => ({ ...s })));
     setActivePresetId(noelPreset.id);
+    setIsCustomBouquet(false);
     setPureBloomMode(false);
   };
 
@@ -543,16 +604,33 @@ export function App() {
     }));
     setStems((saved?.stems ?? monetFallback.stems).map((s) => ({ ...s })));
     setActivePresetId(saved?.activePresetId ?? monetFallback.id);
+    setIsCustomBouquet(false);
     setPureBloomMode(saved?.pureBloomMode ?? false);
     preChristmasRef.current = null;
   };
 
-  /** 一键切换「莫奈睡莲」或「巴黎圣诞」氛围，自动联动花束、纸色与丝带（切回莫奈时同步恢复莫奈花朵） */
+  /**
+   * 切换四时与圣诞氛围：
+   * - 尚未亲手插花/定制（纯预设观赏态）：在莫奈与圣诞间切换时可联动展示对应样匣
+   * - 已开始自主插花/改刻字配色/AI配花：纯粹只换场景光影、飘雪/花瓣与钢琴曲，绝不改动用户花束与装扮！
+   */
   const handleSelectAtmosphere = (mode: AtmosphereMode) => {
     if (mode === atmosphere) return;
+    const modeLabel = ATMOSPHERE_META.find((m) => m.id === mode)?.label || '';
+
+    if (isCustomBouquet) {
+      setAtmosphere(mode);
+      showToast(
+        mode === 'christmas'
+          ? '已切换「巴黎圣诞」光影与飘雪氛围（已完整保留你的定制花束）'
+          : `已切换莫奈「${modeLabel}」天光氛围（已完整保留你的定制花束）`
+      );
+      return;
+    }
+
     if (mode === 'christmas') {
       applyChristmasThemeAndBouquet();
-      showToast('已切换「巴黎圣诞 · Noël」主题：红金条纹花匣与诺贝松冬青花束');
+      showToast('已切换「巴黎圣诞 · Noël」样匣预览与圣诞氛围');
       return;
     }
 
@@ -562,28 +640,90 @@ export function App() {
       preChristmasRef.current !== null
     ) {
       restoreMonetThemeAndBouquet(mode);
-      showToast(
-        `已切回莫奈《睡莲》${ATMOSPHERE_META.find((m) => m.id === mode)?.label || ''}天光与莫奈花束`
-      );
+      showToast(`已切回莫奈《睡莲》${modeLabel}天光与莫奈样匣`);
       return;
     }
 
     setAtmosphere(mode);
+    showToast(`已切换莫奈「${modeLabel}」天光氛围`);
   };
 
-  /** 主展台一键换圣诞花束（保留当前选中的 4 款花器之一，只换圣诞花材 + 红金氛围；切回时还原莫奈花束） */
+  /** 主展台显式套用「巴黎圣诞样匣」或切回「莫奈睡莲样匣」（已自创花束时支持 Toast 一键撤销） */
+  const isShowingNoelPreset =
+    atmosphere === 'christmas' && activePresetId === 'noel_paris' && !isCustomBouquet;
+
   const handleToggleChristmasBouquet = () => {
-    if (atmosphere === 'christmas') {
+    const hadCustom = isCustomBouquet;
+    if (hadCustom) captureUndoSnapshot();
+    if (isShowingNoelPreset) {
       restoreMonetThemeAndBouquet('morning');
-      showToast('已切回「莫奈睡莲青碧」主题与莫奈花束');
+      showToast('已切回「莫奈睡莲青碧」馆藏样匣');
     } else {
       applyChristmasThemeAndBouquet();
-      showToast('已一键换装「巴黎圣诞红金」主题：勃艮第金纹 + 诺贝松/冬青/鎏金松果！');
+      showToast(
+        '已套用「巴黎圣诞红金」馆藏样匣：红金条纹 + 诺贝松冬青花束',
+        hadCustom ? { label: '撤销', onClick: restoreUndoSnapshot } : undefined
+      );
     }
+  };
+
+  const handleUserChangeStems = (next: FlowerStemPlacement[]) => {
+    const wasClearing = next.length === 0 && stems.length > 0;
+    if (wasClearing) {
+      captureUndoSnapshot();
+    }
+    preChristmasRef.current = null;
+    setStems(next);
+    setActivePresetId('');
+    setIsCustomBouquet(true);
+    setHasCustomized(true);
+    if (wasClearing) {
+      showToast(`已清空当前 ${stems.length} 枝花材`, {
+        label: '撤销',
+        onClick: restoreUndoSnapshot,
+      });
+    }
+  };
+
+  const handleTogglePureBloom = () => {
+    const next = !pureBloomMode;
+    preChristmasRef.current = null;
+    setPureBloomMode(next);
+    setActivePresetId('');
+    setIsCustomBouquet(true);
+    setHasCustomized(true);
+    showToast(
+      next
+        ? '已切换为「纯花无叶」花匣：去除全部枝叶，仅留纯净花头簇拥'
+        : '已恢复「带叶原枝」花匣：展现法式花园垂枝与复叶层次'
+    );
+  };
+
+  const handleDisablePureBloom = (reason: string) => {
+    if (!pureBloomMode) return;
+    preChristmasRef.current = null;
+    setPureBloomMode(false);
+    setActivePresetId('');
+    setIsCustomBouquet(true);
+    showToast(reason);
   };
 
   const updateBox = (patch: Partial<BoxConfig>) => {
     setBox((prev) => ({ ...prev, ...patch }));
+    const touchesStyleOrText =
+      'paperPalette' in patch ||
+      'ribbonColor' in patch ||
+      'boxTitle' in patch ||
+      'boxSubtitle' in patch ||
+      'recipient' in patch ||
+      'sender' in patch ||
+      'dedication' in patch;
+    if (touchesStyleOrText) {
+      preChristmasRef.current = null;
+      setActivePresetId('');
+      setIsCustomBouquet(true);
+      setHasCustomized(true);
+    }
   };
 
   /** AI 花艺师一句话定制落地：同步更新花器、纸色丝带、天光氛围、纯花/带叶模式与花材队列 */
@@ -595,6 +735,7 @@ export function App() {
       setAtmosphere(result.atmosphere);
       setPureBloomMode(result.pureBloomMode);
       setActivePresetId('');
+      setIsCustomBouquet(true);
       setCurrentDesignId(null);
       setFoldProgress(1);
       setHasCustomized(true);
@@ -632,6 +773,8 @@ export function App() {
         setPureBloomMode(exhibit.presetId === 'pure_monet_blooms');
       }
       setAtmosphere(exhibit.atmosphere || 'morning');
+      setActivePresetId('');
+      setIsCustomBouquet(true);
       setFoldProgress(1);
       setCurrentDesignId(null);
       setHasCustomized(true);
@@ -871,6 +1014,7 @@ export function App() {
 
   const handleLoadSavedDesign = (design: SavedDesignSummary) => {
     if (!design.snapshot) return;
+    preChristmasRef.current = null;
     setBox({ ...design.snapshot.box });
     setStems(design.snapshot.stems.map((s) => ({ ...s })));
     if (typeof design.snapshot.pureBloomMode === 'boolean') {
@@ -880,7 +1024,8 @@ export function App() {
       setAtmosphere(design.snapshot.atmosphere);
     }
     setCurrentDesignId(design.id);
-    setActivePresetId(design.snapshot.presetId || '');
+    setActivePresetId('');
+    setIsCustomBouquet(true);
     setFoldProgress(1);
     showToast(`已从档案恢复《${design.title}》`);
   };
@@ -936,6 +1081,9 @@ export function App() {
     if (preset === 'flat') {
       setIsPlayingFold(false);
       setFoldProgress(0);
+    } else if (preset === 'nameplate' && foldProgress < 0.95) {
+      setIsPlayingFold(false);
+      setFoldProgress(1);
     } else if (foldProgress < 0.25) {
       setFoldProgress(1);
     }
@@ -1478,17 +1626,19 @@ export function App() {
                     type="button"
                     onClick={handleToggleChristmasBouquet}
                     className={`text-[10px] font-serif px-2 py-0.5 rounded-full border transition-all cursor-pointer ${
-                      atmosphere === 'christmas' && activePresetId === 'noel_paris'
+                      isShowingNoelPreset
                         ? 'bg-[#E4C27C]/22 border-[#E4C27C]/65 text-[#FDF6E9]'
                         : isDusk
                         ? 'bg-white/10 border-white/25 text-[#F6EFE2] hover:bg-white/20'
                         : 'bg-[#8E2840]/10 border-[#8E2840]/30 text-[#7A2036] hover:bg-[#8E2840]/18'
                     }`}
-                    title="保持当前花器，一键互换莫奈睡莲花束与圣诞冬青花束"
+                    title={
+                      isShowingNoelPreset
+                        ? '切回莫奈睡莲青碧馆藏样匣'
+                        : '保留当前花器，整套套用巴黎圣诞红金花束与纸材样匣（可撤销）'
+                    }
                   >
-                    {atmosphere === 'christmas' && activePresetId === 'noel_paris'
-                      ? '切回莫奈花束'
-                      : '一键圣诞全套'}
+                    {isShowingNoelPreset ? '切回莫奈样匣' : '套用圣诞样匣'}
                   </button>
                 </div>
                 <div className="flex items-center gap-4">
@@ -1537,15 +1687,7 @@ export function App() {
                           key={p.id}
                           type="button"
                           onClick={() => {
-                            const autoRibbon =
-                              p.id === 'noel_stripe' || p.id === 'bordeaux'
-                                ? 'champagne'
-                                : p.id === 'cotton' || p.id === 'kraft'
-                                ? 'bordeaux_velvet'
-                                : p.id === 'monet_brume'
-                                ? 'dusty_rose'
-                                : box.ribbonColor;
-                            updateBox({ paperPalette: p.id, ribbonColor: autoRibbon });
+                            updateBox({ paperPalette: p.id });
                             showToast(`已换纸色：${p.name}`);
                           }}
                           title={`纸材：${p.name}`}
@@ -2039,8 +2181,12 @@ export function App() {
         <button
           type="button"
           onClick={handleToggleMusic}
-          title={musicOn ? '关闭莫奈原创八音盒伴奏' : '开启莫奈原创八音盒伴奏（随光影自动变奏）'}
-          aria-label={musicOn ? '关闭背景音乐' : '开启背景音乐'}
+          title={
+            musicOn
+              ? '关闭公版真实钢琴配乐'
+              : '开启公版真实钢琴配乐（萨蒂 / 德彪西，随氛围切曲）'
+          }
+          aria-label={musicOn ? '关闭背景钢琴曲' : '开启背景钢琴曲'}
           className={`hidden sm:flex w-8 h-8 rounded-full border backdrop-blur-none items-center justify-center transition-colors cursor-pointer shrink-0 shadow-2xs ${
             musicOn ? 'bg-[#356D65] text-white border-white/40' : ''
           }`}
@@ -2136,8 +2282,8 @@ export function App() {
             <button
               type="button"
               onClick={handleToggleMusic}
-              aria-label={musicOn ? '关闭背景音乐' : '开启莫奈原创八音盒伴奏'}
-              title={musicOn ? '关闭背景音乐' : '开启原创莫奈八音盒伴奏'}
+              aria-label={musicOn ? '关闭背景钢琴曲' : '开启公版真实钢琴配乐'}
+              title={musicOn ? '关闭背景钢琴曲' : '开启公版真实钢琴配乐（萨蒂 / 德彪西）'}
               className={`sm:hidden w-8 h-8 rounded-full flex items-center justify-center transition-colors cursor-pointer ${
                 musicOn
                   ? 'bg-[#356D65] text-white shadow-2xs'
@@ -2154,15 +2300,7 @@ export function App() {
             />
             <button
               type="button"
-              onClick={() => {
-                const next = !pureBloomMode;
-                setPureBloomMode(next);
-                showToast(
-                  next
-                    ? '已切换「纯花无叶」：去除枝叶，仅留纯净花头簇拥'
-                    : '已恢复「带叶原枝」：展现法式花园垂枝与复叶层次'
-                );
-              }}
+              onClick={handleTogglePureBloom}
               aria-label={pureBloomMode ? '切换为带叶原枝' : '切换为纯花无叶'}
               title={pureBloomMode ? '纯花无叶（点此恢复带叶）' : '带叶原枝（点此切纯花）'}
               className={`w-8 h-8 rounded-full flex items-center justify-center transition-colors cursor-pointer ${
@@ -2480,7 +2618,14 @@ export function App() {
             >
               <button
                 type="button"
-                onClick={() => setIsPlayingFold((v) => !v)}
+                onClick={() => {
+                  const willPlay = !isPlayingFold;
+                  if (willPlay && activeCamPreset === 'flat') {
+                    setActiveCamPreset('threeQuarter');
+                    stage3DRef.current?.setCameraPreset('threeQuarter');
+                  }
+                  setIsPlayingFold(willPlay);
+                }}
                 aria-label={isPlayingFold ? '暂停折叠演示' : '演示平面到立体折叠'}
                 className="w-8 h-8 rounded-full bg-[#377068] hover:bg-[#295952] text-white flex items-center justify-center shrink-0 transition-colors cursor-pointer shadow-xs"
               >
@@ -2500,8 +2645,13 @@ export function App() {
                   max={100}
                   value={Math.round(foldProgress * 100)}
                   onChange={(e) => {
+                    const nextVal = Number(e.target.value) / 100;
                     setIsPlayingFold(false);
-                    setFoldProgress(Number(e.target.value) / 100);
+                    setFoldProgress(nextVal);
+                    if (nextVal > 0.25 && activeCamPreset === 'flat') {
+                      setActiveCamPreset('threeQuarter');
+                      stage3DRef.current?.setCameraPreset('threeQuarter');
+                    }
                   }}
                   aria-label="纸盒折叠进度"
                   className="w-full monet-slider block"
@@ -2544,15 +2694,7 @@ export function App() {
 
               <button
                 type="button"
-                onClick={() => {
-                  const next = !pureBloomMode;
-                  setPureBloomMode(next);
-                  showToast(
-                    next
-                      ? '已切换为「纯花无叶」花匣：去除全部枝叶，仅留纯净花头簇拥'
-                      : '已恢复「枝叶自然」花匣：展现法式花园垂枝与复叶层次'
-                  );
-                }}
+                onClick={handleTogglePureBloom}
                 title="一键在「枝叶自然」与「纯花无叶」花束之间切换"
                 className={`hidden md:inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full border text-xs font-serif transition-colors cursor-pointer whitespace-nowrap ${
                   pureBloomMode
@@ -2673,16 +2815,9 @@ export function App() {
                   stems={stems}
                   atmosphere={atmosphere}
                   pureBloomMode={pureBloomMode}
-                  onChangeStems={setStems}
-                  onTogglePureBloom={() => {
-                    const next = !pureBloomMode;
-                    setPureBloomMode(next);
-                    showToast(
-                      next
-                        ? '已切换为「纯花无叶」花匣：去除全部枝叶，仅留纯净花头簇拥'
-                        : '已恢复「枝叶自然」花匣：展现法式花园垂枝与复叶层次'
-                    );
-                  }}
+                  onChangeStems={handleUserChangeStems}
+                  onTogglePureBloom={handleTogglePureBloom}
+                  onDisablePureBloom={handleDisablePureBloom}
                   onQuickWidenBox={() => {
                     updateBox({ widthMm: Math.min(200, box.widthMm + 18) });
                     showToast('已将盒口宽度自动加宽 18mm，花束更舒展');
@@ -2756,6 +2891,15 @@ export function App() {
         onAddToBox={(botanicalId, withLeaves) => {
           const meta = BOTANICAL_MAP[botanicalId];
           if (!meta) return;
+          const isPureFoliage = meta.category === 'foliage' && botanicalId !== 'golden_wheat';
+          const needRestoreLeaves = pureBloomMode && (withLeaves || isPureFoliage);
+          if (needRestoreLeaves) {
+            setPureBloomMode(false);
+          }
+          preChristmasRef.current = null;
+          setActivePresetId('');
+          setIsCustomBouquet(true);
+          setHasCustomized(true);
           const spreadX = (Math.random() - 0.5) * 0.9;
           const baseY = meta.category === 'foliage' ? 0.88 : meta.category === 'accent' ? 0.72 : 0.48;
           setStems((prev) => [
@@ -2768,11 +2912,13 @@ export function App() {
               layer: meta.defaultLayer,
               angleDeg: Math.round(spreadX * 24),
               scale: 1,
-              withLeaves,
+              withLeaves: isPureFoliage ? true : withLeaves,
             },
           ]);
           showToast(
-            `已采摘一枝《${meta.name}》（${withLeaves ? '带叶原枝' : '净茎去叶'}）插进当前 3D 花匣`
+            needRestoreLeaves
+              ? `已采摘《${meta.name}》插进花匣，并自动切回「带叶原枝」完整呈现枝叶`
+              : `已采摘一枝《${meta.name}》（${withLeaves ? '带叶原枝' : '净茎去叶'}）插进当前 3D 花匣`
           );
         }}
         onClose={() => setSoloFlowerOpen(false)}
@@ -2915,16 +3061,30 @@ export function App() {
         }}
       />
 
-      {/* 轻盈雾蓝棉纸 Toast */}
+      {/* 轻盈雾蓝棉纸 Toast（支持手滑套用样匣/清空花束后一键撤销） */}
       <AnimatePresence>
-        {toastMsg && (
+        {toastState && (
           <motion.div
+            key={toastState.id}
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 6 }}
-            className="fixed bottom-[168px] md:bottom-auto md:top-16 left-1/2 -translate-x-1/2 z-[110] px-4 py-2 rounded-full bg-[#2A5A54]/94 text-[#F3FAF8] text-xs font-serif border border-white/25 shadow-lg max-w-[84vw] md:max-w-[90vw] text-center backdrop-blur-none"
+            className="fixed bottom-[168px] md:bottom-auto md:top-16 left-1/2 -translate-x-1/2 z-[110] px-4 py-2 rounded-full bg-[#2A5A54]/96 text-[#F3FAF8] text-xs font-serif border border-white/25 shadow-lg max-w-[90vw] flex items-center gap-2.5 text-center backdrop-blur-none"
           >
-            {toastMsg}
+            <span>{toastState.message}</span>
+            {toastState.actionLabel && toastState.onAction && (
+              <button
+                type="button"
+                onClick={() => {
+                  const fn = toastState.onAction;
+                  setToastState(null);
+                  fn?.();
+                }}
+                className="px-2.5 py-0.5 rounded-full bg-[#E8D09C] hover:bg-[#F3DFB4] text-[#1D3A37] font-semibold text-[11px] shrink-0 cursor-pointer transition-colors"
+              >
+                {toastState.actionLabel}
+              </button>
+            )}
           </motion.div>
         )}
       </AnimatePresence>

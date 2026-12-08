@@ -30,6 +30,7 @@ interface BotanicalStageProps {
   pureBloomMode?: boolean;
   onChangeStems: (next: FlowerStemPlacement[]) => void;
   onTogglePureBloom?: () => void;
+  onDisablePureBloom?: (reason: string) => void;
   onQuickWidenBox: () => void;
   onInspectSoloFlower?: (botanicalId: string) => void;
 }
@@ -41,16 +42,23 @@ export function BotanicalStage({
   pureBloomMode = false,
   onChangeStems,
   onTogglePureBloom,
+  onDisablePureBloom,
   onQuickWidenBox,
   onInspectSoloFlower,
 }: BotanicalStageProps) {
   const [categoryFilter, setCategoryFilter] = useState<'all' | 'hero' | 'accent' | 'foliage'>('all');
-  const [pickWithLeaves, setPickWithLeaves] = useState<boolean>(true);
+  const [pickWithLeaves, setPickWithLeaves] = useState<boolean>(() => !pureBloomMode);
   const [autoRotate, setAutoRotate] = useState<boolean>(false);
   const [previewStems, setPreviewStems] = useState<FlowerStemPlacement[]>(stems);
   const preview3DRef = useRef<FoldStage3DHandle | null>(null);
   const stemsRef = useRef<FlowerStemPlacement[]>(stems);
   stemsRef.current = stems;
+
+  useEffect(() => {
+    if (pureBloomMode) {
+      setPickWithLeaves(false);
+    }
+  }, [pureBloomMode]);
 
   // 连点 + / - 增减花枝时合并 85ms 内的连续变更，计数器 0ms 响应而 3D 花束仅平滑重建一次！
   useEffect(() => {
@@ -141,6 +149,11 @@ export function BotanicalStage({
       Math.max(0.26, Math.min(0.98, baseY + (sameCount % 2 === 0 ? 0.04 : -0.05))).toFixed(2)
     );
 
+    const isPureFoliage = meta.category === 'foliage' && botanicalId !== 'golden_wheat';
+    if (pureBloomMode && isPureFoliage) {
+      onDisablePureBloom?.(`你添加了叶材《${meta.name}》，已自动切回「带叶原枝」模式以完整显示枝叶`);
+    }
+
     const newStem: FlowerStemPlacement = {
       uid: `st_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 5)}`,
       botanicalId,
@@ -150,7 +163,7 @@ export function BotanicalStage({
       angleDeg: Math.round(x * (role === 'line' ? 38 : 26)),
       scale: 1,
       flipX: x > 0.15,
-      withLeaves: pickWithLeaves,
+      withLeaves: isPureFoliage ? true : pickWithLeaves,
     };
     const next = [...current, newStem];
     stemsRef.current = next;
@@ -169,8 +182,12 @@ export function BotanicalStage({
     }
   };
 
-  const toggleSpeciesLeaves = (botanicalId: string, currentlyHasLeaves: boolean) => {
-    const nextLeaf = !currentlyHasLeaves;
+  const toggleSpeciesLeaves = (botanicalId: string, currentlyVisibleLeaves: boolean) => {
+    const nextLeaf = !currentlyVisibleLeaves;
+    if (nextLeaf && pureBloomMode) {
+      const name = BOTANICAL_MAP[botanicalId]?.name || '该花材';
+      onDisablePureBloom?.(`已为《${name}》开启枝叶，自动切回「带叶原枝」模式`);
+    }
     onChangeStems(
       stems.map((s) => (s.botanicalId === botanicalId ? { ...s, withLeaves: nextLeaf } : s))
     );
@@ -394,7 +411,7 @@ export function BotanicalStage({
             ) : (
               <div className="flex flex-wrap gap-1.5 max-h-[126px] overflow-y-auto pr-0.5">
                 {groupedStems.map((g) => {
-                  const hasLeaves = g.leafCount > 0;
+                  const visibleHasLeaves = g.leafCount > 0 && !pureBloomMode;
                   return (
                     <div
                       key={g.botanicalId}
@@ -409,15 +426,19 @@ export function BotanicalStage({
                       </span>
                       <button
                         type="button"
-                        onClick={() => toggleSpeciesLeaves(g.botanicalId, hasLeaves)}
-                        title={hasLeaves ? '当前带叶，点击切换为去叶净茎' : '当前无叶，点击恢复带叶'}
+                        onClick={() => toggleSpeciesLeaves(g.botanicalId, visibleHasLeaves)}
+                        title={
+                          visibleHasLeaves
+                            ? '当前带叶，点击切换为去叶净茎'
+                            : '当前无叶，点击恢复带叶显示'
+                        }
                         className={`px-1 py-0.5 rounded-full text-[9.5px] cursor-pointer transition-colors ${
-                          hasLeaves && !pureBloomMode
+                          visibleHasLeaves
                             ? 'bg-[#E7F4F0] text-[#2F635B]'
                             : 'bg-[#F6EBF0] text-[#945368]'
                         }`}
                       >
-                        {hasLeaves && !pureBloomMode ? '叶' : '纯'}
+                        {visibleHasLeaves ? '叶' : '纯'}
                       </button>
                       {onInspectSoloFlower && (
                         <button
@@ -553,7 +574,12 @@ export function BotanicalStage({
           <div className="inline-flex items-center rounded-full bg-[#EDF6F3] p-0.5 border border-[#5C8A82]/24">
             <button
               type="button"
-              onClick={() => setPickWithLeaves(true)}
+              onClick={() => {
+                setPickWithLeaves(true);
+                if (pureBloomMode) {
+                  onDisablePureBloom?.('已切换为「新枝带叶」，自动退出「纯花无叶」模式');
+                }
+              }}
               className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10.5px] cursor-pointer transition-colors ${
                 pickWithLeaves ? 'bg-[#356D65] text-white' : 'text-[#3B6660]'
               }`}
