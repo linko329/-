@@ -17,6 +17,7 @@ import type { AtmosphereMode, BoxConfig, FlowerStemPlacement } from '../types';
 import {
   BOTANICALS,
   BOTANICAL_MAP,
+  STRUCTURE_MAP,
   analyzeBouquet,
   getBotanicalSvgInner,
 } from '../engine/botanicals';
@@ -31,7 +32,7 @@ interface BotanicalStageProps {
   onChangeStems: (next: FlowerStemPlacement[]) => void;
   onTogglePureBloom?: () => void;
   onDisablePureBloom?: (reason: string) => void;
-  onQuickWidenBox: () => void;
+  onAdjustBoxWidth: (nextWidthMm: number, label?: string) => void;
   onInspectSoloFlower?: (botanicalId: string) => void;
 }
 
@@ -43,7 +44,7 @@ export function BotanicalStage({
   onChangeStems,
   onTogglePureBloom,
   onDisablePureBloom,
-  onQuickWidenBox,
+  onAdjustBoxWidth,
   onInspectSoloFlower,
 }: BotanicalStageProps) {
   const [categoryFilter, setCategoryFilter] = useState<'all' | 'hero' | 'accent' | 'foliage'>('all');
@@ -494,8 +495,11 @@ export function BotanicalStage({
             </div>
           </div>
           <div>
-            <div className="text-[10px] text-[#618A83]">盒口饱满度</div>
-            <div className="mt-0.5 flex items-center gap-1.5">
+            <div className="flex items-center justify-between gap-1 text-[10px] text-[#618A83]">
+              <span>盒口饱满度</span>
+              <span className="tabular-nums text-[#4E7A6B]">盒宽 {box.widthMm}mm</span>
+            </div>
+            <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
               <span className="font-serif text-lg font-bold text-[#1D3A37] tabular-nums">
                 {analysis.fullnessPercent}%
               </span>
@@ -506,15 +510,52 @@ export function BotanicalStage({
                   ? '略稀疏'
                   : '偏满'}
               </span>
-              {analysis.fullnessStatus === 'crowded' && (
-                <button
-                  type="button"
-                  onClick={onQuickWidenBox}
-                  className="underline text-[#356D65] text-[11px] cursor-pointer"
-                >
-                  加宽
-                </button>
-              )}
+              {(() => {
+                const defaultW = STRUCTURE_MAP[box.structure]?.defaultDims.widthMm ?? 144;
+                const isModifiedW = box.widthMm !== defaultW;
+                return (
+                  <div className="inline-flex items-center gap-1 ml-auto">
+                    <button
+                      type="button"
+                      disabled={box.widthMm <= 100}
+                      onClick={() =>
+                        onAdjustBoxWidth(Math.max(100, box.widthMm - 12), '已收窄盒口 12mm')
+                      }
+                      title="收窄盒口 12mm"
+                      className="px-1.5 py-0.5 rounded-full bg-[#EDF6F3] hover:bg-[#DCEEE8] disabled:opacity-35 text-[#2D5F58] text-[10px] font-serif border border-[#5C8A82]/25 cursor-pointer"
+                    >
+                      收窄
+                    </button>
+                    <button
+                      type="button"
+                      disabled={box.widthMm >= 190}
+                      onClick={() =>
+                        onAdjustBoxWidth(Math.min(190, box.widthMm + 12), '已加宽盒口 12mm，花束更舒展')
+                      }
+                      title="加宽盒口 12mm"
+                      className={`px-1.5 py-0.5 rounded-full disabled:opacity-35 text-[10px] font-serif border cursor-pointer ${
+                        analysis.fullnessStatus === 'crowded'
+                          ? 'bg-[#356D65] text-white border-[#356D65] shadow-2xs'
+                          : 'bg-[#EDF6F3] hover:bg-[#DCEEE8] text-[#2D5F58] border-[#5C8A82]/25'
+                      }`}
+                    >
+                      加宽
+                    </button>
+                    {isModifiedW && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onAdjustBoxWidth(defaultW, `已恢复默认盒宽 ${defaultW}mm`)
+                        }
+                        title={`一键恢复默认盒宽（${defaultW}mm）`}
+                        className="px-1.5 py-0.5 rounded-full bg-[#FAF2E4] hover:bg-[#F2E3C6] text-[#835E24] text-[10px] font-serif border border-[#C9A45A]/35 cursor-pointer"
+                      >
+                        复原
+                      </button>
+                    )}
+                  </div>
+                );
+              })()}
             </div>
           </div>
           <div>

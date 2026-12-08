@@ -1164,7 +1164,7 @@ export function App() {
 
       {/* 2. 全视口透明 3D 折叠花匣核心舞台（无卡片边框，直接漂浮于莫奈莲池之上） */}
       <main
-        className={`absolute inset-0 z-10 transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] pb-28 sm:pb-24 pt-14 sm:pt-6 lg:pt-4 ${
+        className={`absolute inset-0 z-10 transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] pb-36 sm:pb-24 pt-24 sm:pt-6 lg:pt-4 ${
           coffretOpen ? 'md:pl-[396px] lg:pl-[430px]' : 'md:pl-[68px] lg:pl-[330px]'
         }`}
       >
@@ -1393,19 +1393,19 @@ export function App() {
             animate={{ opacity: 1, x: 0 }}
             exit={{ opacity: 0, x: -24 }}
             transition={{ duration: 0.42, ease: [0.22, 1, 0.36, 1] }}
-            className="fixed left-3.5 md:left-[84px] top-[calc(0.875rem+env(safe-area-inset-top,0px))] md:top-6 xl:top-10 bottom-28 md:bottom-[136px] lg:bottom-[104px] z-20 w-[calc(100vw-28px)] sm:w-[290px] lg:w-[320px] flex flex-col justify-between pointer-events-none"
+            className="fixed left-3 md:left-[84px] top-[calc(0.625rem+var(--pf-safe-top))] md:top-6 xl:top-10 bottom-28 md:bottom-[136px] lg:bottom-[104px] z-20 w-[calc(100vw-24px)] sm:w-[290px] lg:w-[320px] flex flex-col justify-between pointer-events-none"
           >
-            {/* 顶部诗意刊头（无任何盒子与卡片底色） */}
-            <div className="space-y-1.5 sm:space-y-2 pointer-events-auto">
+            {/* 顶部诗意刊头（严格预留右侧按钮安全区，360px QQ/微信内置浏览器也绝不与右上按钮撞车） */}
+            <div className="space-y-1 sm:space-y-2 pointer-events-auto">
               <div
-                className="font-editorial text-[9px] min-[420px]:text-[10px] sm:text-[11px] tracking-[0.12em] sm:tracking-[0.24em] uppercase max-w-[172px] min-[420px]:max-w-[260px] sm:max-w-none truncate"
+                className="font-editorial text-[8.5px] min-[420px]:text-[10px] sm:text-[11px] tracking-[0.08em] min-[420px]:tracking-[0.14em] sm:tracking-[0.24em] uppercase max-w-[calc(100vw-176px)] sm:max-w-none truncate"
                 style={{ color: 'var(--monet-hero-sub)' }}
               >
                 Giverny · Atelier de Pliage
               </div>
 
               <h1
-                className="font-script text-[36px] min-[420px]:text-[50px] sm:text-[58px] lg:text-[64px] leading-[0.88] font-normal -ml-0.5 sm:-ml-1 max-w-[175px] min-[420px]:max-w-none"
+                className="font-script text-[28px] min-[390px]:text-[32px] min-[430px]:text-[42px] sm:text-[58px] lg:text-[64px] leading-[0.9] font-normal -ml-0.5 sm:-ml-1 whitespace-nowrap max-w-[calc(100vw-168px)] sm:max-w-none"
                 style={{ color: 'var(--monet-hero-ink)' }}
               >
                 Papier Flora
@@ -1413,7 +1413,7 @@ export function App() {
 
               <div className="flex items-center flex-nowrap gap-1.5 sm:gap-2.5 pt-0.5 sm:pt-1">
                 <span
-                  className="font-serif text-lg sm:text-2xl font-semibold tracking-[0.16em] sm:tracking-[0.24em] whitespace-nowrap shrink-0"
+                  className="font-serif text-[16px] min-[420px]:text-lg sm:text-2xl font-semibold tracking-[0.12em] sm:tracking-[0.24em] whitespace-nowrap shrink-0"
                   style={{ color: 'var(--monet-hero-ink)' }}
                 >
                   纸花匣
@@ -1530,12 +1530,20 @@ export function App() {
                 })}
               </div>
 
-              {/* 移动端与竖屏平板 3D 触控手势微提示（360–1023px，紧跟刊头下方留白处不挡花） */}
-              <div
-                className="flex lg:hidden items-center gap-1 text-[10px] min-[420px]:text-[10.5px] font-serif pt-0.5 pointer-events-none select-none opacity-85"
-                style={{ color: 'var(--monet-hero-sub)' }}
-              >
-                <span>单指旋转 · 双指缩放并上下平移 · 点右侧「牌」看字</span>
+              {/* 移动端与竖屏平板 3D 触控手势微提示（轻柔底色托衬，压在花朵上依然清晰易读） */}
+              <div className="flex lg:hidden pt-0.5 pointer-events-none select-none">
+                <span
+                  className="inline-flex items-center px-2 py-0.5 rounded-full text-[9.5px] min-[420px]:text-[10.5px] font-serif border"
+                  style={{
+                    backgroundColor: isDusk
+                      ? 'rgba(22, 52, 56, 0.56)'
+                      : 'rgba(252, 250, 245, 0.74)',
+                    borderColor: 'var(--monet-border)',
+                    color: 'var(--monet-hero-sub)',
+                  }}
+                >
+                  单指旋转 · 双指缩放平移 · 点右侧「牌」看字
+                </span>
               </div>
             </div>
 
@@ -1753,7 +1761,7 @@ export function App() {
             animate={{ opacity: 1, x: 0 }}
             exit={{ opacity: 0, x: -32 }}
             transition={{ type: 'spring', stiffness: 280, damping: 29 }}
-            className="fixed left-3 md:left-[76px] top-[calc(0.75rem+env(safe-area-inset-top,0px))] bottom-[calc(0.75rem+env(safe-area-inset-bottom,0px))] md:top-4 md:bottom-4 z-50 md:z-30 w-[calc(100vw-24px)] sm:w-[366px] max-w-[400px] coffret-drawer-shell rounded-2xl p-2 sm:p-2.5 flex flex-col overflow-visible"
+            className="fixed left-3 md:left-[76px] top-[calc(0.625rem+var(--pf-safe-top))] bottom-[calc(0.75rem+env(safe-area-inset-bottom,0px))] md:top-4 md:bottom-4 z-50 md:z-30 w-[calc(100vw-24px)] sm:w-[366px] max-w-[400px] coffret-drawer-shell rounded-2xl p-2 sm:p-2.5 flex flex-col overflow-visible"
           >
             {/* 真实水彩破框贴纸：右上角珍珠丝带蝴蝶结 + 左下角复古花艺剪 */}
             <RococoProp
@@ -1921,8 +1929,31 @@ export function App() {
 
                 {/* 真实毫米尺寸滑块 */}
                 <div className="space-y-2.5 pt-2 border-t border-[#5C8A82]/16">
-                  <div className="flex items-center justify-between text-[11px]">
-                    <span className="font-serif font-semibold text-[#3B6660]">真实毫米尺寸</span>
+                  <div className="flex items-center justify-between gap-2 text-[11px]">
+                    <div className="flex items-center gap-1.5">
+                      <span className="font-serif font-semibold text-[#3B6660]">真实毫米尺寸</span>
+                      {currentStructureMeta &&
+                        (box.widthMm !== currentStructureMeta.defaultDims.widthMm ||
+                          box.depthMm !== currentStructureMeta.defaultDims.depthMm ||
+                          box.heightMm !== currentStructureMeta.defaultDims.heightMm) && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              updateBox({
+                                widthMm: currentStructureMeta.defaultDims.widthMm,
+                                depthMm: currentStructureMeta.defaultDims.depthMm,
+                                heightMm: currentStructureMeta.defaultDims.heightMm,
+                              });
+                              showToast(
+                                `已恢复「${currentStructureMeta.name}」默认尺寸 (${currentStructureMeta.defaultDims.widthMm}×${currentStructureMeta.defaultDims.depthMm}×${currentStructureMeta.defaultDims.heightMm}mm)`
+                              );
+                            }}
+                            className="px-1.5 py-0.5 rounded-full bg-[#FAF2E4] hover:bg-[#F2E3C6] text-[#835E24] text-[10px] font-serif border border-[#C9A45A]/35 cursor-pointer"
+                          >
+                            恢复默认
+                          </button>
+                        )}
+                    </div>
                     <div className="flex gap-1">
                       {([250, 300, 350] as const).map((g) => (
                         <button
@@ -2054,8 +2085,8 @@ export function App() {
         )}
       </AnimatePresence>
 
-      {/* 6. 右上角轻盈视角、器型一键切换与解锁浮岛（严格防 640px/768px 平板与左上主标题撞车！） */}
-      <div className="fixed top-[calc(0.875rem+env(safe-area-inset-top,0px))] lg:top-4 right-3 sm:right-5 z-30 flex items-center gap-1.5 sm:gap-2">
+      {/* 6. 右上角轻盈视角、器型一键切换与解锁浮岛（严格防 360px/640px/768px 与左上主标题撞车！） */}
+      <div className="fixed top-[calc(0.625rem+var(--pf-safe-top))] lg:top-4 right-2.5 sm:right-5 z-30 flex items-center gap-1.5 sm:gap-2">
         {/* 四种真实花艺器型一键切换条（桌面宽屏 1280px+ 展示，避免 1024px 平板横屏拥挤） */}
         <div
           data-tour="vessel"
@@ -2272,7 +2303,7 @@ export function App() {
       {!coffretOpen && !aiFloristOpen && (
         <>
           <div
-            className="fixed right-2.5 sm:right-4 bottom-[calc(172px+env(safe-area-inset-bottom,0px))] md:bottom-[138px] z-20 flex lg:hidden flex-col items-center gap-0.5 p-1 rounded-full border shadow-xs"
+            className="fixed right-2.5 sm:right-4 bottom-[calc(182px+env(safe-area-inset-bottom,0px))] md:bottom-[138px] z-20 flex lg:hidden flex-col items-center gap-0.5 p-1 rounded-full border shadow-xs"
             style={{
               backgroundColor: isDusk ? 'rgba(22, 56, 60, 0.86)' : 'rgba(252, 251, 248, 0.92)',
               borderColor: 'var(--monet-border-strong)',
@@ -2392,15 +2423,15 @@ export function App() {
             </button>
           </div>
 
-          {/* 移动端专属工坊快捷栏（360–767px 承接 PC 左侧竖栏：单花 / 商品 / 展柜 / 实况 / 归档 / 扉页） */}
+          {/* 移动端专属工坊快捷栏（360–767px 严格 6 等分网格，窄屏图标+字上下排，绝不裁切「扉页」！） */}
           <nav
             aria-label="移动端工坊扩展功能栏"
-            className="fixed bottom-[calc(124px+env(safe-area-inset-bottom,0px))] left-3 right-3 z-20 flex md:hidden justify-center pointer-events-none"
+            className="fixed bottom-[calc(124px+env(safe-area-inset-bottom,0px))] left-2.5 right-2.5 sm:left-3 sm:right-3 z-20 flex md:hidden justify-center pointer-events-none"
           >
             <div
-              className="pointer-events-auto w-full max-w-[480px] flex items-center justify-between gap-1 px-1.5 py-1 rounded-full border backdrop-blur-none shadow-xs"
+              className="pointer-events-auto w-full max-w-[480px] grid grid-cols-6 gap-0.5 px-1.5 py-1 rounded-2xl min-[460px]:rounded-full border backdrop-blur-none shadow-xs"
               style={{
-                backgroundColor: isDusk ? 'rgba(22, 56, 60, 0.78)' : 'rgba(251, 250, 246, 0.86)',
+                backgroundColor: isDusk ? 'rgba(22, 56, 60, 0.80)' : 'rgba(251, 250, 246, 0.88)',
                 borderColor: 'var(--monet-border-strong)',
               }}
             >
@@ -2465,7 +2496,7 @@ export function App() {
                         : undefined
                     }
                     onClick={item.onClick}
-                    className={`relative flex-1 inline-flex items-center justify-center gap-1 py-1.5 px-1 rounded-full text-[11px] font-serif transition-colors cursor-pointer whitespace-nowrap ${
+                    className={`relative min-w-0 flex flex-col min-[460px]:flex-row items-center justify-center gap-0.5 min-[460px]:gap-1 py-1 min-[460px]:py-1.5 px-0.5 rounded-xl min-[460px]:rounded-full text-[10px] min-[460px]:text-[11px] leading-none font-serif transition-colors cursor-pointer whitespace-nowrap ${
                       item.active
                         ? 'bg-[#377068] text-white font-medium shadow-2xs'
                         : isDusk
@@ -2473,10 +2504,10 @@ export function App() {
                         : 'text-[#2B5A53] active:bg-[#E1F1EC]'
                     }`}
                   >
-                    <Icon className="w-3 h-3 shrink-0" />
+                    <Icon className="w-3.5 h-3.5 min-[460px]:w-3 min-[460px]:h-3 shrink-0" />
                     <span>{item.label}</span>
                     {item.badge > 0 && (
-                      <span className="absolute -top-0.5 right-0.5 w-3.5 h-3.5 rounded-full bg-[#5B8A7B] text-white text-[9px] flex items-center justify-center tabular-nums">
+                      <span className="absolute -top-0.5 right-1 w-3.5 h-3.5 rounded-full bg-[#5B8A7B] text-white text-[9px] flex items-center justify-center tabular-nums">
                         {item.badge}
                       </span>
                     )}
@@ -2818,9 +2849,20 @@ export function App() {
                   onChangeStems={handleUserChangeStems}
                   onTogglePureBloom={handleTogglePureBloom}
                   onDisablePureBloom={handleDisablePureBloom}
-                  onQuickWidenBox={() => {
-                    updateBox({ widthMm: Math.min(200, box.widthMm + 18) });
-                    showToast('已将盒口宽度自动加宽 18mm，花束更舒展');
+                  onAdjustBoxWidth={(nextWidthMm, label) => {
+                    const prevW = box.widthMm;
+                    if (nextWidthMm === prevW) return;
+                    updateBox({ widthMm: nextWidthMm });
+                    showToast(
+                      label || `盒口宽度已调整：${prevW}mm → ${nextWidthMm}mm`,
+                      {
+                        label: '撤销',
+                        onClick: () => {
+                          updateBox({ widthMm: prevW });
+                          showToast(`已撤回，恢复盒口宽度 ${prevW}mm`);
+                        },
+                      }
+                    );
                   }}
                   onInspectSoloFlower={(botanicalId) => {
                     setFloraModalOpen(false);

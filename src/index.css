@@ -151,10 +151,22 @@
   );
 }
 
+/* 普通手机浏览器与 QQ/微信内置浏览器自带原生顶栏，不额外加状态栏安全区；仅全屏 PWA 才启顶部刘海避让 */
+:root {
+  --pf-safe-top: 0px;
+}
+
+@media (display-mode: standalone) {
+  :root {
+    --pf-safe-top: env(safe-area-inset-top, 0px);
+  }
+}
+
 @layer base {
   html {
     -webkit-tap-highlight-color: transparent;
     -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
     overscroll-behavior: none;
   }
 

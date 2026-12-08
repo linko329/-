@@ -90,10 +90,11 @@ function createOvalNameplateTexture(
   foilHex: string
 ): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
-  canvas.width = 640;
-  canvas.height = 360;
+  canvas.width = 1024;
+  canvas.height = 576;
   const ctx = canvas.getContext('2d')!;
-  ctx.clearRect(0, 0, 640, 360);
+  ctx.clearRect(0, 0, 1024, 576);
+  ctx.scale(1.6, 1.6);
 
   // 椭圆棉纸底章
   ctx.save();
@@ -151,7 +152,9 @@ function createOvalNameplateTexture(
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 4;
+  tex.anisotropy = 8;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.magFilter = THREE.LinearFilter;
   return tex;
 }
 
@@ -378,7 +381,7 @@ export class PapierFlora3DController {
       preserveDrawingBuffer: false,
       powerPreference: 'high-performance',
     });
-    const maxDpr = this.isCompactViewport ? 1.35 : 1.75;
+    const maxDpr = this.isCompactViewport ? 3.0 : 2.0;
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxDpr));
     this.renderer.setSize(width, height);
     this.renderer.shadowMap.enabled = true;
@@ -406,7 +409,7 @@ export class PapierFlora3DController {
     this.keyLight = new THREE.DirectionalLight(0xfff8ec, 1.72);
     this.keyLight.position.set(3.0, 5.2, 4.2);
     this.keyLight.castShadow = true;
-    const shadowSize = this.isCompactViewport ? 512 : 1024;
+    const shadowSize = 1024;
     this.keyLight.shadow.mapSize.set(shadowSize, shadowSize);
     this.keyLight.shadow.camera.near = 1;
     this.keyLight.shadow.camera.far = 14;
@@ -653,7 +656,7 @@ export class PapierFlora3DController {
     const h = Math.max(200, this.container.clientHeight);
     this.isCompactViewport =
       w < 640 || (typeof window !== 'undefined' && window.innerWidth < 768);
-    const maxDpr = this.isCompactViewport ? 1.35 : 1.75;
+    const maxDpr = this.isCompactViewport ? 3.0 : 2.0;
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxDpr));
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
@@ -2491,7 +2494,7 @@ export class PapierFlora3DController {
     const aspect = Math.max(0.42, this.camera.aspect);
     const portraitBoost =
       aspect < 1.0
-        ? Math.min(1.52, Math.max(1.0, 1.0 + (1.0 - aspect) * 0.92))
+        ? Math.min(1.62, Math.max(1.0, 1.0 + (1.0 - aspect) * 1.02))
         : 1.0;
     const effectiveDist = this.currentDistance * portraitBoost;
     const rHoriz = effectiveDist * Math.cos(this.currentPitch);
