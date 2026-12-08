@@ -23,11 +23,14 @@ import {
   Scissors,
   ShoppingBag,
   Sparkles,
+  Volume2,
+  VolumeX,
   Wand2,
   X,
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
+import { monetAmbientAudio } from './engine/ambientAudio';
 import type {
   AtelierPreset,
   AtmosphereMode,
@@ -280,7 +283,28 @@ export function App() {
   const [isRecipientGift, setIsRecipientGift] = useState<boolean>(false);
   const [activeDrawer, setActiveDrawer] = useState<'archive' | 'metrics' | null>(null);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
+  const [musicOn, setMusicOn] = useState<boolean>(false);
   const [copiedGiftLink, setCopiedGiftLink] = useState<boolean>(false);
+
+  useEffect(() => {
+    monetAmbientAudio.setAtmosphere(atmosphere);
+  }, [atmosphere]);
+
+  useEffect(() => {
+    return () => {
+      monetAmbientAudio.stop();
+    };
+  }, []);
+
+  const handleToggleMusic = () => {
+    const next = monetAmbientAudio.toggle();
+    setMusicOn(next);
+    showToast(
+      next
+        ? '已开启原创莫奈八音盒伴奏（100% 实时合成 · 随光影自动变奏）'
+        : '已关闭背景音乐'
+    );
+  };
   const [exportBusy, setExportBusy] = useState<string | null>(null);
 
   // 支付宝 Vibe Pay 状态
@@ -2013,6 +2037,27 @@ export function App() {
 
         <button
           type="button"
+          onClick={handleToggleMusic}
+          title={musicOn ? '关闭莫奈原创八音盒伴奏' : '开启莫奈原创八音盒伴奏（随光影自动变奏）'}
+          aria-label={musicOn ? '关闭背景音乐' : '开启背景音乐'}
+          className={`hidden sm:flex w-8 h-8 rounded-full border backdrop-blur-none items-center justify-center transition-colors cursor-pointer shrink-0 shadow-2xs ${
+            musicOn ? 'bg-[#356D65] text-white border-white/40' : ''
+          }`}
+          style={
+            musicOn
+              ? undefined
+              : {
+                  backgroundColor: isDusk ? 'rgba(24, 58, 62, 0.78)' : 'rgba(251, 250, 246, 0.86)',
+                  borderColor: 'var(--monet-border-strong)',
+                  color: isDusk ? '#E6F6F2' : '#356D65',
+                }
+          }
+        >
+          {musicOn ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
+        </button>
+
+        <button
+          type="button"
           onClick={() => setWelcomeOpen(true)}
           title="查看工坊迎宾导览与玩法说明"
           aria-label="打开迎宾导览"
@@ -2087,6 +2132,25 @@ export function App() {
             }}
             aria-label="移动端 3D 花匣操控胶囊"
           >
+            <button
+              type="button"
+              onClick={handleToggleMusic}
+              aria-label={musicOn ? '关闭背景音乐' : '开启莫奈原创八音盒伴奏'}
+              title={musicOn ? '关闭背景音乐' : '开启原创莫奈八音盒伴奏'}
+              className={`sm:hidden w-8 h-8 rounded-full flex items-center justify-center transition-colors cursor-pointer ${
+                musicOn
+                  ? 'bg-[#356D65] text-white shadow-2xs'
+                  : isDusk
+                  ? 'text-[#E6F6F2] active:bg-white/20'
+                  : 'text-[#2B5A53] active:bg-[#DFF0EA]'
+              }`}
+            >
+              {musicOn ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5" />}
+            </button>
+            <div
+              className="sm:hidden w-4 h-px opacity-25"
+              style={{ backgroundColor: isDusk ? '#D6EFEA' : '#5E8E85' }}
+            />
             <button
               type="button"
               onClick={() => {

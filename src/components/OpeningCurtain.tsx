@@ -30,10 +30,32 @@ export function OpeningCurtain({ playSignal = 0, holdOpen = false, onOpened }: O
   }, [visible, onOpened]);
 
   useEffect(() => {
-    preloadBlenderBotanicals();
-    return onBlenderPreloadProgress((st) => {
+    // 先把迎宾海报的 3 张小图（明信片 / 玻璃展柜 / 火漆）提前拉入浏览器缓存并解码，避免进站后三联海报空白等待！
+    const warmUrls = [
+      '/art/prop-waxseal.webp',
+      '/art/prop-bow.webp',
+      '/art/prop-butterfly.webp',
+      '/art/prop-flora.webp',
+      '/art/exhibit-monet.webp',
+      '/art/exhibit-noel.webp',
+    ];
+    warmUrls.forEach((src) => {
+      const img = new Image();
+      img.decoding = 'async';
+      img.src = src;
+    });
+
+    // 让开扉小图先抢跑 200ms 带宽，再启动 3D .glb 预加载，手机弱网下开场火漆扉页秒出不卡顿！
+    const glbStartTimer = window.setTimeout(() => {
+      preloadBlenderBotanicals();
+    }, 200);
+    const unsub = onBlenderPreloadProgress((st) => {
       setPreload(st);
     });
+    return () => {
+      window.clearTimeout(glbStartTimer);
+      unsub();
+    };
   }, []);
 
   useEffect(() => {
@@ -76,7 +98,7 @@ export function OpeningCurtain({ playSignal = 0, holdOpen = false, onOpened }: O
           role="dialog"
           aria-label="纸花匣莫奈对开扉页"
         >
-          {/* 左扉：莫奈吉维尼雾蓝硫酸棉纸对开门（纯 GPU transform 滑开，零大阴影重绘） */}
+          {/* 左扉：纯 CSS 莫奈吉维尼雾蓝硫酸棉纸对开门（0 字节零等图，秒开零延迟） */}
           <motion.div
             initial={{ x: 0 }}
             exit={{ x: '-100%', transition: { duration: 0.56, ease: [0.22, 1, 0.36, 1] } }}
@@ -84,10 +106,8 @@ export function OpeningCurtain({ playSignal = 0, holdOpen = false, onOpened }: O
             style={{
               willChange: 'transform',
               transform: 'translateZ(0)',
-              backgroundImage:
-                "linear-gradient(115deg, rgba(242,250,247,0.92) 0%, rgba(194,224,216,0.88) 55%, rgba(156,198,188,0.94) 100%), url('/art/bg-morning.jpg')",
-              backgroundSize: '200% 100%',
-              backgroundPosition: 'left center',
+              background:
+                'radial-gradient(circle at 82% 38%, rgba(255,253,246,0.78) 0%, rgba(210,234,227,0.45) 42%, transparent 72%), linear-gradient(115deg, #E8F4F0 0%, #C2E0D8 55%, #9BC4BA 100%)',
             }}
           >
             <BotanicalLineWatermark className="absolute -left-10 bottom-6 w-96 h-96 text-white/45" />
@@ -105,7 +125,7 @@ export function OpeningCurtain({ playSignal = 0, holdOpen = false, onOpened }: O
             />
           </motion.div>
 
-          {/* 右扉：莫奈吉维尼雾蓝硫酸棉纸对开门（纯 GPU transform 滑开，零大阴影重绘） */}
+          {/* 右扉：纯 CSS 莫奈吉维尼雾蓝硫酸棉纸对开门（0 字节零等图，秒开零延迟） */}
           <motion.div
             initial={{ x: 0 }}
             exit={{ x: '100%', transition: { duration: 0.56, ease: [0.22, 1, 0.36, 1] } }}
@@ -113,10 +133,8 @@ export function OpeningCurtain({ playSignal = 0, holdOpen = false, onOpened }: O
             style={{
               willChange: 'transform',
               transform: 'translateZ(0)',
-              backgroundImage:
-                "linear-gradient(245deg, rgba(242,250,247,0.92) 0%, rgba(194,224,216,0.88) 55%, rgba(156,198,188,0.94) 100%), url('/art/bg-morning.jpg')",
-              backgroundSize: '200% 100%',
-              backgroundPosition: 'right center',
+              background:
+                'radial-gradient(circle at 18% 38%, rgba(255,253,246,0.78) 0%, rgba(210,234,227,0.45) 42%, transparent 72%), linear-gradient(245deg, #E8F4F0 0%, #C2E0D8 55%, #9BC4BA 100%)',
             }}
           >
             <BotanicalLineWatermark className="absolute -right-8 top-6 w-96 h-96 text-white/45 rotate-180" />
@@ -212,7 +230,9 @@ export function OpeningCurtain({ playSignal = 0, holdOpen = false, onOpened }: O
                       width={126}
                       height={125}
                       alt=""
-                      decoding="async"
+                      loading="eager"
+                      decoding="sync"
+                      fetchPriority="high"
                       className="w-5 h-5 cutout-prop-soft"
                     />
                     <span className="tabular-nums">

@@ -61,14 +61,12 @@ export function WelcomeGuideCard({
             <div className="monet-cotton-slip rounded-xl overflow-hidden max-h-[90vh] overflow-y-auto">
               <div className="lace-border-top" />
 
-              {/* 顶部：法式美术馆展览海报三联画（无廉价促销风，用真实 3D 雕塑花、波浪明信片、火漆信封直击审美） */}
+              {/* 顶部：法式美术馆展览海报三联画（纯 CSS 水彩晕染零等背景图，三张展示图已在开扉期预解码秒出！） */}
               <div
                 className="relative px-4 sm:px-6 pt-5 pb-5 overflow-hidden border-b border-[#5E8E85]/22"
                 style={{
-                  backgroundImage:
-                    "linear-gradient(180deg, rgba(250,249,244,0.78) 0%, rgba(235,246,242,0.72) 55%, rgba(249,246,238,0.92) 100%), url('/art/bg-morning.jpg')",
-                  backgroundSize: 'cover',
-                  backgroundPosition: 'center',
+                  background:
+                    'radial-gradient(circle at 50% 28%, rgba(255,253,246,0.95) 0%, rgba(220,240,234,0.72) 55%, rgba(188,220,211,0.58) 100%)',
                 }}
               >
                 {/* 极细烫金画框内线 */}
@@ -99,6 +97,11 @@ export function WelcomeGuideCard({
                       <span className="absolute top-1 right-1 w-2.5 h-2.5 rounded-full bg-[#C97B8C]/75 border border-[#F7E3B5]" />
                       <img
                         src="/art/exhibit-monet.webp"
+                        width={460}
+                        height={345}
+                        loading="eager"
+                        decoding="sync"
+                        fetchPriority="high"
                         alt="莫奈双面花边明信片"
                         className="w-full h-full object-contain"
                       />
@@ -124,6 +127,11 @@ export function WelcomeGuideCard({
                       <div className="absolute top-2 left-2.5 w-2 h-12 rounded-full bg-white/60 blur-[1.5px] -rotate-12 pointer-events-none" />
                       <img
                         src="/art/exhibit-noel.webp"
+                        width={460}
+                        height={494}
+                        loading="eager"
+                        decoding="sync"
+                        fetchPriority="high"
                         alt="永恒花房玻璃展柜"
                         className="w-full h-full object-contain drop-shadow-[0_6px_10px_rgba(40,18,24,0.18)]"
                       />
@@ -158,6 +166,11 @@ export function WelcomeGuideCard({
                       </svg>
                       <img
                         src="/art/prop-waxseal.webp"
+                        width={126}
+                        height={125}
+                        loading="eager"
+                        decoding="sync"
+                        fetchPriority="high"
                         alt="火漆立体信封"
                         className="relative z-10 w-9 h-9 sm:w-10 sm:h-10 object-contain cutout-prop-soft mt-1"
                       />
