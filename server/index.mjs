@@ -55,6 +55,8 @@ const MIME_TYPES = {
   '.ico': 'image/x-icon',
   '.woff2': 'font/woff2',
   '.glb': 'model/gltf-binary',
+  '.mp3': 'audio/mpeg',
+  '.ogg': 'audio/ogg',
 };
 
 function sendJson(res, statusCode, payload) {
@@ -131,6 +133,50 @@ function serveStaticFile(req, res, pathname) {
   }
 
   const ext = path.extname(filePath).toLowerCase();
+  const mime = MIME_TYPES[ext] || 'application/octet-stream';
+
+  // 音频文件支持标准 HTTP Range（206 Partial Content），确保 iOS Safari 与手机浏览器流畅秒播与循环
+  if (ext === '.mp3' || ext === '.ogg') {
+    const stat = fs.statSync(filePath);
+    const total = stat.size;
+    const range = req.headers.range;
+    if (range) {
+      const match = String(range).match(/bytes=(\d*)-(\d*)/);
+      const start = match && match[1] ? Number(match[1]) : 0;
+      const end = match && match[2] ? Math.min(Number(match[2]), total - 1) : total - 1;
+      if (start >= total || end >= total || start > end) {
+        res.writeHead(416, { 'Content-Range': `bytes */${total}` });
+        res.end();
+        return;
+      }
+      res.writeHead(206, {
+        'Content-Type': mime,
+        'Content-Range': `bytes ${start}-${end}/${total}`,
+        'Accept-Ranges': 'bytes',
+        'Content-Length': end - start + 1,
+        'Cache-Control': 'public, max-age=31536000, immutable',
+      });
+      if (req.method === 'HEAD') {
+        res.end();
+        return;
+      }
+      fs.createReadStream(filePath, { start, end }).pipe(res);
+      return;
+    }
+    res.writeHead(200, {
+      'Content-Type': mime,
+      'Content-Length': total,
+      'Accept-Ranges': 'bytes',
+      'Cache-Control': 'public, max-age=31536000, immutable',
+    });
+    if (req.method === 'HEAD') {
+      res.end();
+      return;
+    }
+    fs.createReadStream(filePath).pipe(res);
+    return;
+  }
+
   const compressible =
     ext === '.html' ||
     ext === '.js' ||
@@ -142,7 +188,7 @@ function serveStaticFile(req, res, pathname) {
   const useGzip = compressible && /\bgzip\b/i.test(acceptEncoding);
 
   const headers = {
-    'Content-Type': MIME_TYPES[ext] || 'application/octet-stream',
+    'Content-Type': mime,
     'Cache-Control': ext === '.html' ? 'no-cache' : 'public, max-age=31536000, immutable',
     Vary: 'Accept-Encoding',
   };

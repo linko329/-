@@ -299,11 +299,12 @@ export function App() {
   const handleToggleMusic = () => {
     const next = monetAmbientAudio.toggle();
     setMusicOn(next);
-    showToast(
-      next
-        ? '已开启原创莫奈八音盒伴奏（100% 实时合成 · 随光影自动变奏）'
-        : '已关闭背景音乐'
-    );
+    if (next) {
+      const track = monetAmbientAudio.getCurrentTrack();
+      showToast(`🎵 正在播放：${track.label}`);
+    } else {
+      showToast('已静音背景钢琴曲');
+    }
   };
   const [exportBusy, setExportBusy] = useState<string | null>(null);
 
