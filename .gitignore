@@ -1,0 +1,12 @@
+node_modules/
+dist/
+.env
+.env.*
+!.env.example
+data/store.json
+*.log
+/.alipay-sandbox.json
+/.alipay-sandbox.*
+design-demos/
+一键开启公网预览.cmd
+启动纸花匣.bat

@@ -1,0 +1,24 @@
+services:
+  - type: web
+    name: papier-flora
+    runtime: node
+    region: singapore
+    plan: free
+    buildCommand: npm install && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PAY_MODE
+        value: alipay_basic
+      - key: ALIPAY_ENV
+        value: production
+      - key: ALIPAY_GATEWAY
+        value: https://openapi.alipay.com/gateway.do
+      - key: ALIPAY_APP_ID
+        sync: false
+      - key: ALIPAY_PUBLIC_KEY
+        sync: false
+      - key: ALIPAY_PRIVATE_KEY
+        sync: false
