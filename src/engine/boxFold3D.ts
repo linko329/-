@@ -38,12 +38,18 @@ function remap(t: number, start: number, end: number): number {
   return (t - start) / (end - start);
 }
 
-/** 生成法式棉麻艺术纸细腻肌理（含可选圣诞竖条纹） */
+const paperTextureCache = new Map<string, THREE.CanvasTexture>();
+
+/** 生成并缓存法式棉麻艺术纸细腻肌理（含可选圣诞竖条纹），增减花枝零重复绘噪点 */
 function createPaperTexture(
   baseHex: string,
   stripeHex?: string,
   isInner = false
 ): THREE.CanvasTexture {
+  const cacheKey = `${baseHex}|${stripeHex || ''}|${isInner ? 1 : 0}`;
+  const cached = paperTextureCache.get(cacheKey);
+  if (cached) return cached;
+
   const canvas = document.createElement('canvas');
   canvas.width = 256;
   canvas.height = 256;
@@ -73,6 +79,7 @@ function createPaperTexture(
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
   tex.colorSpace = THREE.SRGBColorSpace;
+  paperTextureCache.set(cacheKey, tex);
   return tex;
 }
 
@@ -911,7 +918,6 @@ export class PapierFlora3DController {
     const innerTex = createPaperTexture(palette.innerHex, undefined, true);
     const plateTex = createOvalNameplateTexture(box.boxTitle, box.boxSubtitle, palette.foilHex);
     this.activePlateTex = plateTex;
-    this.extraDisposables.push(outerTex, innerTex);
 
     const outerMat = new THREE.MeshStandardMaterial({
       map: outerTex,

@@ -939,6 +939,8 @@ export function App() {
             key={item.id}
             src={item.bg}
             alt=""
+            loading={atmosphere === item.id ? 'eager' : 'lazy'}
+            decoding="async"
             className={`absolute inset-0 w-full h-full object-cover transition-opacity duration-700 ease-out scale-[1.02] ${
               atmosphere === item.id ? 'opacity-100' : 'opacity-0'
             }`}
@@ -957,6 +959,8 @@ export function App() {
           <img
             src="/art/bg-dusk.jpg"
             alt=""
+            loading={atmosphere === 'christmas' ? 'eager' : 'lazy'}
+            decoding="async"
             className="absolute inset-0 w-full h-full object-cover opacity-26 mix-blend-soft-light scale-[1.03]"
           />
           {/* 柔和烛火金光散景圆晕（营造巴黎冬夜花店橱窗暖意） */}
@@ -1002,6 +1006,7 @@ export function App() {
             autoRotate={autoRotate3D}
             interactive
             paused={
+              welcomeOpen ||
               floraModalOpen ||
               galleryOpen ||
               unboxOpen ||
@@ -1323,7 +1328,7 @@ export function App() {
               {/* 移动端精简天光与圣诞主题切换（轻磨砂托底，放大花束时依然清晰可读） */}
               <div
                 data-tour="atmosphere"
-                className="inline-flex md:hidden items-center gap-2.5 mt-1.5 px-2.5 py-1 rounded-full backdrop-blur-md border shadow-2xs"
+                className="inline-flex md:hidden items-center gap-2.5 mt-1.5 px-2.5 py-1 rounded-full backdrop-blur-none border shadow-2xs"
                 style={{
                   backgroundColor: isDusk
                     ? 'rgba(22, 52, 56, 0.56)'
@@ -1887,7 +1892,7 @@ export function App() {
         {/* 四种真实花艺器型一键切换条（圆形抱抱桶 / 云朵花束 / 丝带花袋 / 立体花卡） */}
         <div
           data-tour="vessel"
-          className="hidden lg:flex items-center gap-0.5 px-1.5 py-1 rounded-full border backdrop-blur-md text-[11px] font-serif"
+          className="hidden lg:flex items-center gap-0.5 px-1.5 py-1 rounded-full border backdrop-blur-none text-[11px] font-serif"
           style={{
             backgroundColor: isDusk ? 'rgba(22, 56, 60, 0.84)' : 'rgba(251, 250, 246, 0.88)',
             borderColor: 'var(--monet-border-strong)',
@@ -1929,7 +1934,7 @@ export function App() {
         </div>
 
         <div
-          className="hidden sm:flex items-center gap-0.5 px-1.5 py-1 rounded-full border backdrop-blur-md text-[11px]"
+          className="hidden sm:flex items-center gap-0.5 px-1.5 py-1 rounded-full border backdrop-blur-none text-[11px]"
           style={{
             backgroundColor: isDusk ? 'rgba(22, 56, 60, 0.84)' : 'rgba(251, 250, 246, 0.86)',
             borderColor: 'var(--monet-border-strong)',
@@ -1980,7 +1985,7 @@ export function App() {
           type="button"
           onClick={() => setShopOpen(true)}
           title="查看花礼交付商品与价格套餐"
-          className="hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border backdrop-blur-md text-xs font-serif transition-colors cursor-pointer whitespace-nowrap"
+          className="hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border backdrop-blur-none text-xs font-serif transition-colors cursor-pointer whitespace-nowrap"
           style={{
             backgroundColor: isDusk ? 'rgba(24, 58, 62, 0.78)' : 'rgba(251, 250, 246, 0.86)',
             borderColor: 'var(--monet-border-strong)',
@@ -1995,7 +2000,7 @@ export function App() {
           type="button"
           onClick={handleManualSave}
           title="保存当前花匣至档案"
-          className="hidden xl:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border backdrop-blur-md text-xs font-serif transition-colors cursor-pointer whitespace-nowrap"
+          className="hidden xl:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border backdrop-blur-none text-xs font-serif transition-colors cursor-pointer whitespace-nowrap"
           style={{
             backgroundColor: isDusk ? 'rgba(24, 58, 62, 0.78)' : 'rgba(251, 250, 246, 0.86)',
             borderColor: 'var(--monet-border-strong)',
@@ -2011,7 +2016,7 @@ export function App() {
           onClick={() => setWelcomeOpen(true)}
           title="查看工坊迎宾导览与玩法说明"
           aria-label="打开迎宾导览"
-          className="w-8 h-8 rounded-full border backdrop-blur-md flex items-center justify-center transition-colors cursor-pointer shrink-0 shadow-2xs"
+          className="w-8 h-8 rounded-full border backdrop-blur-none flex items-center justify-center transition-colors cursor-pointer shrink-0 shadow-2xs"
           style={{
             backgroundColor: isDusk ? 'rgba(24, 58, 62, 0.78)' : 'rgba(251, 250, 246, 0.86)',
             borderColor: 'var(--monet-border-strong)',
@@ -2032,7 +2037,7 @@ export function App() {
             type="button"
             data-tour="seal"
             onClick={() => (isCurrentUnlocked ? openDossierAt('gift') : openPayModal('single_unlock'))}
-            className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-medium backdrop-blur-md border transition-all cursor-pointer whitespace-nowrap shadow-xs ${
+            className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-medium backdrop-blur-none border transition-all cursor-pointer whitespace-nowrap shadow-xs ${
               isCurrentUnlocked
                 ? 'bg-[#E6F2ED]/92 border-[#6B9787]/45 text-[#2F5B4D]'
                 : 'bg-[#356D65]/92 hover:bg-[#2A5953] border-white/40 text-white'
@@ -2190,7 +2195,7 @@ export function App() {
             className="fixed bottom-[122px] left-3 right-3 z-20 flex md:hidden justify-center pointer-events-none"
           >
             <div
-              className="pointer-events-auto w-full max-w-[440px] flex items-center justify-between gap-1 px-1.5 py-1 rounded-full border backdrop-blur-md shadow-xs"
+              className="pointer-events-auto w-full max-w-[440px] flex items-center justify-between gap-1 px-1.5 py-1 rounded-full border backdrop-blur-none shadow-xs"
               style={{
                 backgroundColor: isDusk ? 'rgba(22, 56, 60, 0.78)' : 'rgba(251, 250, 246, 0.86)',
                 borderColor: 'var(--monet-border-strong)',
@@ -2284,7 +2289,7 @@ export function App() {
       {!coffretOpen && journeyGuideVisible && (
         <div className="hidden md:flex fixed bottom-[92px] left-3 right-3 md:pl-[74px] z-20 justify-center pointer-events-none">
           <div
-            className="pointer-events-auto inline-flex items-center gap-1 px-2.5 py-1 rounded-full border backdrop-blur-md text-[11px] font-serif shadow-2xs"
+            className="pointer-events-auto inline-flex items-center gap-1 px-2.5 py-1 rounded-full border backdrop-blur-none text-[11px] font-serif shadow-2xs"
             style={{
               backgroundColor: isDusk ? 'rgba(20, 50, 54, 0.78)' : 'rgba(252, 250, 246, 0.88)',
               borderColor: 'var(--monet-border-strong)',
@@ -2852,7 +2857,7 @@ export function App() {
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 6 }}
-            className="fixed bottom-[168px] md:bottom-auto md:top-16 left-1/2 -translate-x-1/2 z-[110] px-4 py-2 rounded-full bg-[#2A5A54]/94 text-[#F3FAF8] text-xs font-serif border border-white/25 shadow-lg max-w-[84vw] md:max-w-[90vw] text-center backdrop-blur-md"
+            className="fixed bottom-[168px] md:bottom-auto md:top-16 left-1/2 -translate-x-1/2 z-[110] px-4 py-2 rounded-full bg-[#2A5A54]/94 text-[#F3FAF8] text-xs font-serif border border-white/25 shadow-lg max-w-[84vw] md:max-w-[90vw] text-center backdrop-blur-none"
           >
             {toastMsg}
           </motion.div>

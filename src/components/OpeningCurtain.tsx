@@ -53,11 +53,11 @@ export function OpeningCurtain({ playSignal = 0, holdOpen = false, onOpened }: O
     };
   }, [playSignal, holdOpen]);
 
-  // 当 18 款 Blender 3D 花材与花器全部预加载就绪 + 最短氛围停留完成后，多留 280ms 给 WebGL 一次成帧再丝滑拉开画扉！
+  // 当首屏 6 款核心 Blender 3D 花材与花器预加载就绪 + 最短氛围停留完成后，预留 360ms 让 WebGL 首帧着色器编译完成再轻启画扉！
   useEffect(() => {
     if (holdOpen || !visible) return;
     if (preload.ready && minDwellDone) {
-      const openTimer = window.setTimeout(() => setVisible(false), 280);
+      const openTimer = window.setTimeout(() => setVisible(false), 360);
       return () => window.clearTimeout(openTimer);
     }
   }, [holdOpen, visible, preload.ready, minDwellDone]);
@@ -68,7 +68,7 @@ export function OpeningCurtain({ playSignal = 0, holdOpen = false, onOpened }: O
         <motion.div
           key={`curtain-${playSignal}`}
           initial={{ opacity: 1 }}
-          exit={{ opacity: 0, transition: { duration: 0.72, delay: 0.16, ease: [0.22, 1, 0.36, 1] } }}
+          exit={{ opacity: 0, transition: { duration: 0.48, delay: 0.12, ease: [0.22, 1, 0.36, 1] } }}
           onClick={() => {
             if (preload.ready || minDwellDone) setVisible(false);
           }}
@@ -76,14 +76,16 @@ export function OpeningCurtain({ playSignal = 0, holdOpen = false, onOpened }: O
           role="dialog"
           aria-label="纸花匣莫奈对开扉页"
         >
-          {/* 左扉：莫奈吉维尼雾蓝硫酸棉纸对开门（退出时优雅向左滑开） */}
+          {/* 左扉：莫奈吉维尼雾蓝硫酸棉纸对开门（纯 GPU transform 滑开，零大阴影重绘） */}
           <motion.div
             initial={{ x: 0 }}
-            exit={{ x: '-102%', transition: { duration: 0.85, ease: [0.22, 1, 0.36, 1] } }}
-            className="absolute inset-y-0 left-0 w-1/2 overflow-hidden border-r border-[#65968D]/38 shadow-[12px_0_40px_rgba(24,62,58,0.16)]"
+            exit={{ x: '-100%', transition: { duration: 0.56, ease: [0.22, 1, 0.36, 1] } }}
+            className="absolute inset-y-0 left-0 w-1/2 overflow-hidden border-r border-[#65968D]/38"
             style={{
+              willChange: 'transform',
+              transform: 'translateZ(0)',
               backgroundImage:
-                "linear-gradient(115deg, rgba(242,250,247,0.88) 0%, rgba(194,224,216,0.84) 55%, rgba(156,198,188,0.9) 100%), url('/art/bg-morning.jpg')",
+                "linear-gradient(115deg, rgba(242,250,247,0.92) 0%, rgba(194,224,216,0.88) 55%, rgba(156,198,188,0.94) 100%), url('/art/bg-morning.jpg')",
               backgroundSize: '200% 100%',
               backgroundPosition: 'left center',
             }}
@@ -103,14 +105,16 @@ export function OpeningCurtain({ playSignal = 0, holdOpen = false, onOpened }: O
             />
           </motion.div>
 
-          {/* 右扉：莫奈吉维尼雾蓝硫酸棉纸对开门（退出时优雅向右滑开） */}
+          {/* 右扉：莫奈吉维尼雾蓝硫酸棉纸对开门（纯 GPU transform 滑开，零大阴影重绘） */}
           <motion.div
             initial={{ x: 0 }}
-            exit={{ x: '102%', transition: { duration: 0.85, ease: [0.22, 1, 0.36, 1] } }}
-            className="absolute inset-y-0 right-0 w-1/2 overflow-hidden border-l border-[#65968D]/38 shadow-[-12px_0_40px_rgba(24,62,58,0.16)]"
+            exit={{ x: '100%', transition: { duration: 0.56, ease: [0.22, 1, 0.36, 1] } }}
+            className="absolute inset-y-0 right-0 w-1/2 overflow-hidden border-l border-[#65968D]/38"
             style={{
+              willChange: 'transform',
+              transform: 'translateZ(0)',
               backgroundImage:
-                "linear-gradient(245deg, rgba(242,250,247,0.88) 0%, rgba(194,224,216,0.84) 55%, rgba(156,198,188,0.9) 100%), url('/art/bg-morning.jpg')",
+                "linear-gradient(245deg, rgba(242,250,247,0.92) 0%, rgba(194,224,216,0.88) 55%, rgba(156,198,188,0.94) 100%), url('/art/bg-morning.jpg')",
               backgroundSize: '200% 100%',
               backgroundPosition: 'right center',
             }}
@@ -160,12 +164,12 @@ export function OpeningCurtain({ playSignal = 0, holdOpen = false, onOpened }: O
                 className="absolute -top-4 -right-8 sm:-right-12 w-16 sm:w-18 z-30 rotate-12"
               />
 
-              {/* 椭圆棉纸铭牌主体 */}
+              {/* 椭圆棉纸铭牌主体（轻量双层投影，避免 5 层超大 inset+spread 阴影拖慢合成） */}
               <div
-                className="relative w-[320px] sm:w-[420px] px-8 sm:px-12 pt-14 sm:pt-16 pb-11 sm:pb-12 rounded-[999px] bg-[#FAF9F5]/95 border border-[#65978E]/45 flex flex-col items-center"
+                className="relative w-[320px] sm:w-[420px] px-8 sm:px-12 pt-14 sm:pt-16 pb-11 sm:pb-12 rounded-[999px] bg-[#FAF9F5]/96 border border-[#65978E]/45 flex flex-col items-center"
                 style={{
                   boxShadow:
-                    'inset 0 0 0 6px rgba(250,249,245,0.96), inset 0 0 0 7.5px rgba(104,154,144,0.44), inset 0 0 0 12px rgba(250,249,245,0.9), inset 0 0 0 13px rgba(196,174,132,0.34), 0 28px 64px -20px rgba(24,60,56,0.3)',
+                    'inset 0 0 0 6px rgba(250,249,245,0.96), inset 0 0 0 7.5px rgba(104,154,144,0.44), 0 18px 36px -14px rgba(24,60,56,0.24)',
                 }}
               >
                 <div className="font-editorial text-[10px] sm:text-[11px] tracking-[0.28em] text-[#5A847D] uppercase">

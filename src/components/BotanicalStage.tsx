@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Eye,
   Flower2,
@@ -47,11 +47,37 @@ export function BotanicalStage({
   const [categoryFilter, setCategoryFilter] = useState<'all' | 'hero' | 'accent' | 'foliage'>('all');
   const [pickWithLeaves, setPickWithLeaves] = useState<boolean>(true);
   const [autoRotate, setAutoRotate] = useState<boolean>(false);
+  const [previewStems, setPreviewStems] = useState<FlowerStemPlacement[]>(stems);
   const preview3DRef = useRef<FoldStage3DHandle | null>(null);
   const stemsRef = useRef<FlowerStemPlacement[]>(stems);
   stemsRef.current = stems;
 
+  // 连点 + / - 增减花枝时合并 85ms 内的连续变更，计数器 0ms 响应而 3D 花束仅平滑重建一次！
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setPreviewStems(stems);
+    }, 85);
+    return () => window.clearTimeout(timer);
+  }, [stems]);
+
   const analysis = useMemo(() => analyzeBouquet(box, stems), [box, stems]);
+
+  const stemCountMap = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const s of stems) {
+      map.set(s.botanicalId, (map.get(s.botanicalId) || 0) + 1);
+    }
+    return map;
+  }, [stems]);
+
+  // 预缓存 27 种花材水彩 SVG，增减花枝绝不重复拼装 27 份 DOM 字符串
+  const svgInnerMap = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const b of BOTANICALS) {
+      map.set(b.id, getBotanicalSvgInner(b.id, pickWithLeaves));
+    }
+    return map;
+  }, [pickWithLeaves]);
 
   const filteredBotanicals = useMemo(
     () =>
@@ -287,7 +313,7 @@ export function BotanicalStage({
             <FoldStage3D
               ref={preview3DRef}
               box={box}
-              stems={stems}
+              stems={previewStems}
               foldProgress={1}
               pureBloomMode={pureBloomMode}
               atmosphere={atmosphere}
@@ -297,7 +323,7 @@ export function BotanicalStage({
             />
 
             {/* 右下轻量视角小胶囊（位于展台底座留白处，绝不遮挡花束） */}
-            <div className="absolute bottom-2.5 right-2.5 z-10 flex items-center gap-1 px-1.5 py-1 rounded-full bg-white/84 backdrop-blur-md border border-[#5C8A82]/25 shadow-xs">
+            <div className="absolute bottom-2.5 right-2.5 z-10 flex items-center gap-1 px-1.5 py-1 rounded-full bg-white/94 border border-[#5C8A82]/25 shadow-xs">
               <button
                 type="button"
                 onClick={() => preview3DRef.current?.zoomBy(0.84)}
@@ -550,7 +576,7 @@ export function BotanicalStage({
 
         <div className="grid grid-cols-2 gap-2 max-h-[380px] sm:max-h-[470px] overflow-y-auto pr-1">
           {filteredBotanicals.map((item) => {
-            const countInBox = stems.filter((s) => s.botanicalId === item.id).length;
+            const countInBox = stemCountMap.get(item.id) || 0;
             return (
               <div
                 key={item.id}
@@ -575,7 +601,7 @@ export function BotanicalStage({
                     height="52"
                     viewBox="0 0 120 180"
                     dangerouslySetInnerHTML={{
-                      __html: getBotanicalSvgInner(item.id, pickWithLeaves),
+                      __html: svgInnerMap.get(item.id) || '',
                     }}
                   />
                 </div>

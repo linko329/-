@@ -97,7 +97,7 @@ function scheduleLateArrivalNotify(id: string) {
     const batch = new Set(pendingLateAssetIds);
     pendingLateAssetIds.clear();
     blenderReadyListeners.forEach((fn) => fn(batch));
-  }, 180);
+  }, 450);
 }
 
 function loadOneBlenderAsset(id: string, onSettled?: (loadedOk: boolean) => void, retriesLeft = 1) {
@@ -145,9 +145,25 @@ function loadOneBlenderAsset(id: string, onSettled?: (loadedOk: boolean) => void
 function startBackgroundPreload() {
   if (backgroundPreloadStarted || typeof window === 'undefined') return;
   backgroundPreloadStarted = true;
-  for (const id of BACKGROUND_BLENDER_ASSET_IDS) {
-    loadOneBlenderAsset(id);
-  }
+  // 延迟 2.6 秒（等开场火漆画扉完全拉开且首屏稳定）再逐个错峰拉取后台 15 款花材，彻底避免开屏主线程卡顿！
+  const queue = [...BACKGROUND_BLENDER_ASSET_IDS];
+  const loadNext = () => {
+    const nextId = queue.shift();
+    if (!nextId) return;
+    loadOneBlenderAsset(nextId, () => {
+      if (queue.length === 0) return;
+      const schedule = () => window.setTimeout(loadNext, 320);
+      if ('requestIdleCallback' in window) {
+        (window as Window & { requestIdleCallback: (cb: () => void, opts?: { timeout: number }) => void }).requestIdleCallback(
+          schedule,
+          { timeout: 600 }
+        );
+      } else {
+        schedule();
+      }
+    });
+  };
+  window.setTimeout(loadNext, 2600);
 }
 
 function markPreloadAllReady() {

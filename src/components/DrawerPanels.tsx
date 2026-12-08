@@ -47,7 +47,7 @@ export function DrawerPanels({
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          className="fixed inset-0 z-[85] flex justify-end bg-[#1B3B3A]/44 backdrop-blur-xs"
+          className="fixed inset-0 z-[85] flex justify-end bg-[#1B3B3A]/56"
           onClick={onClose}
         >
           <motion.aside

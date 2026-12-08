@@ -24,7 +24,7 @@ export function WelcomeGuideCard({
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           onClick={allowSkip ? onClose : undefined}
-          className="fixed inset-0 z-[85] flex items-center justify-center p-2.5 sm:p-5 bg-[#15312F]/48 backdrop-blur-[4px] overflow-y-auto"
+          className="fixed inset-0 z-[85] flex items-center justify-center p-2.5 sm:p-5 bg-[#15312F]/60 overflow-y-auto"
           role="dialog"
           aria-modal="true"
           aria-label="欢迎来到纸花匣"

@@ -161,7 +161,7 @@ export function UnboxCeremonyModal({
             <div className="rounded-xl overflow-hidden relative bg-[#EBF5F2] max-h-[88vh] overflow-y-auto">
               {/* 赠礼人专属顶部形式选择器：火漆立体信封 vs 双面波浪明信片（二者独立清晰切换！） */}
               {!isRecipientMode && (
-                <div className="sticky top-0 z-30 px-3.5 sm:px-6 py-2.5 pr-12 sm:pr-16 bg-[#F6FAF8]/95 backdrop-blur-md border-b border-[#5E8E85]/20 flex flex-wrap items-center justify-between gap-2">
+                <div className="sticky top-0 z-30 px-3.5 sm:px-6 py-2.5 pr-12 sm:pr-16 bg-[#F6FAF8]/98 border-b border-[#5E8E85]/20 flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
                     <span className="font-serif text-xs sm:text-sm font-bold text-[#1D3A37]">
                       选择赠礼形式
@@ -560,7 +560,7 @@ export function UnboxCeremonyModal({
                           </span>
                         </>
                       ) : (
-                        <div className="w-full rounded-xl bg-[#FDFBF7]/94 backdrop-blur-md border border-[#5E8E85]/32 p-3.5 shadow-sm space-y-2.5">
+                        <div className="w-full rounded-xl bg-[#FDFBF7]/98 border border-[#5E8E85]/32 p-3.5 shadow-sm space-y-2.5">
                           {onUpdateBox && (
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                               <input

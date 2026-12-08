@@ -80,7 +80,7 @@ export function AiFloristPopover({
           }`}
         >
           <div
-            className="relative pointer-events-auto w-full max-w-[700px] max-h-[calc(100vh-146px)] overflow-y-auto rounded-2xl p-3.5 sm:p-4 border backdrop-blur-md shadow-2xl"
+            className="relative pointer-events-auto w-full max-w-[700px] max-h-[calc(100vh-146px)] overflow-y-auto rounded-2xl p-3.5 sm:p-4 border shadow-2xl"
             style={{
               backgroundColor: isDarkStage
                 ? 'rgba(252, 249, 243, 0.95)'

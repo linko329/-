@@ -62,7 +62,7 @@ export function ShopCatalogModal({
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           onClick={onClose}
-          className="fixed inset-0 z-[82] flex items-center justify-center p-3 sm:p-6 bg-[#1B3B3A]/52 backdrop-blur-sm overflow-y-auto"
+          className="fixed inset-0 z-[82] flex items-center justify-center p-3 sm:p-6 bg-[#1B3B3A]/62 overflow-y-auto"
         >
           <motion.div
             initial={{ opacity: 0, scale: 0.96, y: 12 }}
