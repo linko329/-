@@ -665,7 +665,13 @@ export function App() {
       stemCount: stems.length,
       estimatedCostYuan: analysis.marketCostYuan,
       paperHex: palette?.outerHex || '#76A49A',
-      snapshot: { box, stems, presetId: activePresetId || undefined },
+      snapshot: {
+        box,
+        stems,
+        presetId: activePresetId || undefined,
+        pureBloomMode,
+        atmosphere,
+      },
     });
     setCurrentDesignId(res.design.id);
     setMetrics(res.metrics);
@@ -674,8 +680,10 @@ export function App() {
   }, [
     activePresetId,
     analysis.marketCostYuan,
+    atmosphere,
     box,
     currentDesignId,
+    pureBloomMode,
     refreshServerState,
     stems,
     userId,
@@ -840,6 +848,12 @@ export function App() {
     if (!design.snapshot) return;
     setBox({ ...design.snapshot.box });
     setStems(design.snapshot.stems.map((s) => ({ ...s })));
+    if (typeof design.snapshot.pureBloomMode === 'boolean') {
+      setPureBloomMode(design.snapshot.pureBloomMode);
+    }
+    if (design.snapshot.atmosphere) {
+      setAtmosphere(design.snapshot.atmosphere);
+    }
     setCurrentDesignId(design.id);
     setActivePresetId(design.snapshot.presetId || '');
     setFoldProgress(1);

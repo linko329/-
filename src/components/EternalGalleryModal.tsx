@@ -1,13 +1,18 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   Award,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   Eye,
   Heart,
   Leaf,
   Lock,
   MessageCircle,
+  Pause,
+  Play,
+  RotateCw,
   Send,
   Sparkles,
   Upload,
@@ -27,7 +32,8 @@ import {
   publishToGallery,
   toggleGalleryLike,
 } from '../lib/api';
-import { PALETTE_MAP, RIBBON_MAP, STRUCTURE_MAP } from '../engine/botanicals';
+import { ATELIER_PRESETS, PALETTE_MAP, RIBBON_MAP, STRUCTURE_MAP } from '../engine/botanicals';
+import { FoldStage3D, type FoldStage3DHandle } from './FoldStage3D';
 import { RococoProp } from './RococoOrnaments';
 
 interface EternalGalleryModalProps {
@@ -209,9 +215,20 @@ export function EternalGalleryModal({
   const [commentText, setCommentText] = useState('');
   const [commentSending, setCommentSending] = useState(false);
 
+  // 360° 玻璃旋转展台状态（私人展柜默认常驻；公共花廊点击展品「360° 赏鉴」即可点亮）
+  const [activeCabinetId, setActiveCabinetId] = useState<string | null>(null);
+  const [pedestalSpinning, setPedestalSpinning] = useState(true);
+  const [inspectPublicExhibit, setInspectPublicExhibit] = useState<GalleryExhibit | null>(null);
+  const pedestalStageRef = useRef<FoldStage3DHandle | null>(null);
+  const pedestalTopRef = useRef<HTMLDivElement | null>(null);
+
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      setInspectPublicExhibit(null);
+      return;
+    }
     setTab(initialTab);
+    setPedestalSpinning(true);
     setLoading(true);
     fetchGallery(userId)
       .then((res) => {
@@ -221,6 +238,89 @@ export function EternalGalleryModal({
       .catch(() => {})
       .finally(() => setLoading(false));
   }, [open, initialTab, userId]);
+
+  useEffect(() => {
+    if (savedDesigns.length === 0) {
+      setActiveCabinetId(null);
+      return;
+    }
+    if (!activeCabinetId || !savedDesigns.some((d) => d.id === activeCabinetId)) {
+      setActiveCabinetId(savedDesigns[0].id);
+    }
+  }, [savedDesigns, activeCabinetId]);
+
+  // 解析私人展柜当前放置在旋转台上的作品（若尚未入柜，则先用当前展台花匣做预览席位）
+  const activeCabinetIndex = useMemo(() => {
+    if (savedDesigns.length === 0) return -1;
+    const idx = savedDesigns.findIndex((d) => d.id === activeCabinetId);
+    return idx >= 0 ? idx : 0;
+  }, [savedDesigns, activeCabinetId]);
+
+  const activeCabinetDesign =
+    activeCabinetIndex >= 0 ? savedDesigns[activeCabinetIndex] : null;
+
+  const cabinetStageData = useMemo(() => {
+    if (activeCabinetDesign?.snapshot?.box && activeCabinetDesign.snapshot.stems?.length) {
+      return {
+        box: activeCabinetDesign.snapshot.box,
+        stems: activeCabinetDesign.snapshot.stems,
+        pureBloomMode: Boolean(activeCabinetDesign.snapshot.pureBloomMode),
+        atmosphere: (activeCabinetDesign.snapshot.atmosphere || atmosphere) as AtmosphereMode,
+        title: activeCabinetDesign.title,
+        structureName: activeCabinetDesign.structureName,
+        stemCount: activeCabinetDesign.stemCount,
+        unlocked: activeCabinetDesign.unlocked,
+        isPreviewOnly: false,
+      };
+    }
+    const struct = STRUCTURE_MAP[box.structure];
+    return {
+      box,
+      stems,
+      pureBloomMode,
+      atmosphere,
+      title: box.boxTitle || struct?.name || '莫奈纸花匣',
+      structureName: struct?.name || '法式花匣',
+      stemCount: stems.length,
+      unlocked: isCurrentUnlocked,
+      isPreviewOnly: savedDesigns.length === 0,
+    };
+  }, [
+    activeCabinetDesign,
+    atmosphere,
+    box,
+    isCurrentUnlocked,
+    pureBloomMode,
+    savedDesigns.length,
+    stems,
+  ]);
+
+  // 解析公共花廊展品的 3D 模型快照（支持社区投稿快照 + 馆藏样匣 presetId）
+  const publicInspectData = useMemo(() => {
+    if (!inspectPublicExhibit) return null;
+    if (inspectPublicExhibit.snapshot?.box && inspectPublicExhibit.snapshot.stems?.length) {
+      return {
+        box: inspectPublicExhibit.snapshot.box,
+        stems: inspectPublicExhibit.snapshot.stems,
+        pureBloomMode: Boolean(inspectPublicExhibit.snapshot.pureBloomMode),
+        atmosphere: inspectPublicExhibit.atmosphere || 'morning',
+      };
+    }
+    const preset =
+      ATELIER_PRESETS.find((p) => p.id === inspectPublicExhibit.presetId) || ATELIER_PRESETS[0];
+    return {
+      box: preset.box,
+      stems: preset.stems,
+      pureBloomMode: preset.id === 'pure_monet_blooms',
+      atmosphere: inspectPublicExhibit.atmosphere || 'morning',
+    };
+  }, [inspectPublicExhibit]);
+
+  const stepCabinetExhibit = (delta: number) => {
+    if (savedDesigns.length <= 1) return;
+    const nextIdx = (activeCabinetIndex + delta + savedDesigns.length) % savedDesigns.length;
+    setActiveCabinetId(savedDesigns[nextIdx].id);
+  };
 
   const handleLike = async (exhibitId: string) => {
     try {
@@ -321,7 +421,7 @@ export function EternalGalleryModal({
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           onClick={onClose}
-          className="fixed inset-0 z-[82] flex items-center justify-center p-2.5 sm:p-6 bg-[#173331]/52 backdrop-blur-sm overflow-y-auto"
+          className="fixed inset-0 z-[82] flex items-center justify-center p-2.5 sm:p-6 bg-[#173331]/62 overflow-y-auto"
         >
           <motion.div
             initial={{ opacity: 0, scale: 0.96, y: 12 }}
@@ -489,6 +589,102 @@ export function EternalGalleryModal({
                       )}
                     </AnimatePresence>
 
+                    {/* 公共花廊 · 点击任意展品「360° 赏鉴」即刻升起旋转玻璃展台 */}
+                    <AnimatePresence>
+                      {inspectPublicExhibit && publicInspectData && (
+                        <motion.div
+                          ref={pedestalTopRef}
+                          initial={{ opacity: 0, y: -8 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          exit={{ opacity: 0, y: -8 }}
+                          className="rounded-2xl overflow-hidden border border-[#C9A45A]/45 shadow-md bg-gradient-to-b from-[#173532] via-[#1E4440] to-[#132927]"
+                        >
+                          <div className="px-4 py-2.5 flex items-center justify-between gap-2 border-b border-white/10">
+                            <div className="flex items-center gap-2 min-w-0">
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#C9A45A]/22 border border-[#E5C982]/45 text-[#F6E4B4] text-[10px] font-serif shrink-0">
+                                <RotateCw className={`w-3 h-3 ${pedestalSpinning ? 'animate-spin' : ''}`} />
+                                <span>360° 玻璃旋转展台</span>
+                              </span>
+                              <span className="font-serif text-xs sm:text-sm font-semibold text-white truncate">
+                                《{inspectPublicExhibit.title}》 · NO.{inspectPublicExhibit.collectorNo}
+                              </span>
+                            </div>
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              <button
+                                type="button"
+                                onClick={() => setPedestalSpinning((v) => !v)}
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/12 hover:bg-white/20 text-white/95 text-[11px] font-serif cursor-pointer"
+                              >
+                                {pedestalSpinning ? <Pause className="w-3 h-3" /> : <Play className="w-3 h-3" />}
+                                <span>{pedestalSpinning ? '暂停' : '旋转'}</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setInspectPublicExhibit(null)}
+                                className="w-6 h-6 rounded-full bg-white/12 hover:bg-white/22 text-white flex items-center justify-center cursor-pointer"
+                                aria-label="收起旋转展台"
+                              >
+                                <X className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          </div>
+
+                          <div className="relative h-[270px] sm:h-[320px] w-full overflow-hidden">
+                            {/* 展馆顶部柔光灯锥与玻璃罩高光 */}
+                            <div
+                              className="pointer-events-none absolute inset-0"
+                              style={{
+                                background:
+                                  'radial-gradient(ellipse 68% 58% at 50% 24%, rgba(255,248,228,0.28) 0%, rgba(164,214,202,0.10) 48%, rgba(10,24,23,0.45) 100%)',
+                              }}
+                            />
+                            <div className="pointer-events-none absolute inset-y-4 left-4 w-5 rounded-full bg-gradient-to-r from-white/18 to-transparent blur-[2px]" />
+                            <div className="pointer-events-none absolute inset-y-4 right-4 w-5 rounded-full bg-gradient-to-l from-white/14 to-transparent blur-[2px]" />
+
+                            {/* 底部大理石与拉丝黄铜旋转底座 */}
+                            <div className="pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 w-[72%] max-w-[340px] flex flex-col items-center">
+                              <div className="w-full h-5 rounded-[100%] bg-gradient-to-b from-[#F4EFE4]/85 via-[#D9CFBE]/75 to-[#9B8969]/75 border border-[#E9D196]/70 shadow-[0_8px_22px_rgba(0,0,0,0.45)]" />
+                              <div className="w-[86%] h-2.5 -mt-1.5 rounded-b-[100%] bg-gradient-to-r from-[#6D5734] via-[#C9A45A] to-[#6D5734] opacity-85" />
+                            </div>
+
+                            <div className="relative z-10 w-full h-full">
+                              <FoldStage3D
+                                box={publicInspectData.box}
+                                stems={publicInspectData.stems}
+                                foldProgress={1}
+                                pureBloomMode={publicInspectData.pureBloomMode}
+                                atmosphere={publicInspectData.atmosphere}
+                                theme="dark"
+                                autoRotate={pedestalSpinning}
+                                interactive
+                                initialPreset="threeQuarter"
+                              />
+                            </div>
+
+                            <div className="pointer-events-none absolute bottom-2 right-3 text-[10px] text-white/65 font-serif">
+                              拖拽可 360° 细赏 · 滚轮/双指缩放
+                            </div>
+                          </div>
+
+                          <div className="px-4 py-2.5 bg-[#122725]/92 border-t border-white/10 flex flex-wrap items-center justify-between gap-2 text-xs text-white/85">
+                            <span className="truncate">
+                              {inspectPublicExhibit.authorName} · {inspectPublicExhibit.structureName} · {inspectPublicExhibit.stemCount} 枝
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                onLoadExhibitToStage(inspectPublicExhibit);
+                                onClose();
+                              }}
+                              className="px-3 py-1 rounded-full bg-[#C9A45A] hover:bg-[#B89046] text-[#172826] text-[11px] font-serif font-semibold cursor-pointer"
+                            >
+                              搬回主展台二次创作
+                            </button>
+                          </div>
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
+
                     {/* 公共花廊展品网格 */}
                     {loading && exhibits.length === 0 ? (
                       <div className="py-12 text-center text-xs text-[#4C756E] font-serif">
@@ -515,17 +711,36 @@ export function EternalGalleryModal({
                                       {exhibit.authorName} · {exhibit.structureName} · {exhibit.stemCount} 枝
                                     </div>
                                   </div>
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      onLoadExhibitToStage(exhibit);
-                                      onClose();
-                                    }}
-                                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#EAF5F1] hover:bg-[#D7ECE6] border border-[#5E8E85]/30 text-[11px] text-[#285851] font-serif shrink-0 cursor-pointer"
-                                  >
-                                    <Eye className="w-3 h-3" />
-                                    <span>搬上展台</span>
-                                  </button>
+                                  <div className="flex items-center gap-1.5 shrink-0">
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setInspectPublicExhibit(exhibit);
+                                        setPedestalSpinning(true);
+                                        window.setTimeout(() => {
+                                          pedestalTopRef.current?.scrollIntoView({
+                                            behavior: 'smooth',
+                                            block: 'nearest',
+                                          });
+                                        }, 80);
+                                      }}
+                                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#FBF4E2] hover:bg-[#F4E6C1] border border-[#C9A45A]/55 text-[11px] text-[#7D5A1E] font-serif cursor-pointer"
+                                    >
+                                      <RotateCw className="w-3 h-3" />
+                                      <span>360° 赏鉴</span>
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        onLoadExhibitToStage(exhibit);
+                                        onClose();
+                                      }}
+                                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#EAF5F1] hover:bg-[#D7ECE6] border border-[#5E8E85]/30 text-[11px] text-[#285851] font-serif cursor-pointer"
+                                    >
+                                      <Eye className="w-3 h-3" />
+                                      <span>编辑</span>
+                                    </button>
+                                  </div>
                                 </div>
 
                                 <p className="text-xs text-[#3D645E] leading-relaxed">
@@ -638,145 +853,363 @@ export function EternalGalleryModal({
                     )}
                   </>
                 ) : (
-                  /* 我的私人玻璃展柜 */
+                  /* 我的私人玻璃展柜：真正可 360° 自动旋转与拖拽细赏的美术馆玻璃展台 */
                   <div className="space-y-4">
+                    {/* 核心主角：美术馆级 360° 旋转玻璃展台 */}
+                    <div className="rounded-2xl overflow-hidden border border-[#C9A45A]/45 shadow-md bg-gradient-to-b from-[#173532] via-[#1E4440] to-[#122725]">
+                      {/* 顶部展台标牌与控制钮 */}
+                      <div className="px-3.5 sm:px-5 py-2.5 border-b border-white/12 flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#C9A45A]/22 border border-[#E5C982]/45 text-[#F6E4B4] text-[10px] font-serif shrink-0">
+                            <RotateCw
+                              className={`w-3 h-3 ${pedestalSpinning ? 'animate-spin' : ''}`}
+                            />
+                            <span>私人玻璃旋转展台</span>
+                          </span>
+                          <span className="text-xs font-serif text-white/85 truncate">
+                            {cabinetStageData.isPreviewOnly
+                              ? '当前台面预展席位（点击下方即可正式入柜）'
+                              : `藏品 ${activeCabinetIndex + 1} / ${savedDesigns.length}`}
+                          </span>
+                        </div>
+
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          {savedDesigns.length > 1 && (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => stepCabinetExhibit(-1)}
+                                aria-label="上一件藏品"
+                                className="inline-flex items-center gap-0.5 px-2 py-1 rounded-full bg-white/12 hover:bg-white/22 text-white text-[11px] font-serif cursor-pointer"
+                              >
+                                <ChevronLeft className="w-3.5 h-3.5" />
+                                <span className="hidden sm:inline">上一件</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => stepCabinetExhibit(1)}
+                                aria-label="下一件藏品"
+                                className="inline-flex items-center gap-0.5 px-2 py-1 rounded-full bg-white/12 hover:bg-white/22 text-white text-[11px] font-serif cursor-pointer"
+                              >
+                                <span className="hidden sm:inline">下一件</span>
+                                <ChevronRight className="w-3.5 h-3.5" />
+                              </button>
+                            </>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => setPedestalSpinning((v) => !v)}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/14 hover:bg-white/24 text-white text-[11px] font-serif cursor-pointer"
+                          >
+                            {pedestalSpinning ? (
+                              <Pause className="w-3 h-3" />
+                            ) : (
+                              <Play className="w-3 h-3" />
+                            )}
+                            <span>{pedestalSpinning ? '暂停旋转' : '继续旋转'}</span>
+                          </button>
+                        </div>
+                      </div>
+
+                      {/* 3D 玻璃罩旋转陈列空间 */}
+                      <div className="relative h-[285px] sm:h-[340px] w-full overflow-hidden">
+                        {/* 美术馆顶部聚光灯与玻璃罩反光弧 */}
+                        <div
+                          className="pointer-events-none absolute inset-0"
+                          style={{
+                            background:
+                              cabinetStageData.atmosphere === 'christmas'
+                                ? 'radial-gradient(ellipse 68% 60% at 50% 24%, rgba(255,226,184,0.34) 0%, rgba(164,58,76,0.18) 48%, rgba(16,24,22,0.52) 100%)'
+                                : cabinetStageData.atmosphere === 'dusk'
+                                ? 'radial-gradient(ellipse 68% 60% at 50% 24%, rgba(210,226,255,0.28) 0%, rgba(64,98,136,0.16) 48%, rgba(12,24,36,0.52) 100%)'
+                                : 'radial-gradient(ellipse 68% 60% at 50% 24%, rgba(255,250,235,0.32) 0%, rgba(162,212,200,0.12) 48%, rgba(12,28,26,0.46) 100%)',
+                          }}
+                        />
+                        <div className="pointer-events-none absolute inset-x-6 top-3 bottom-6 rounded-t-[140px] rounded-b-2xl border border-white/14" />
+                        <div className="pointer-events-none absolute inset-y-8 left-9 w-4 rounded-full bg-gradient-to-r from-white/18 to-transparent blur-[2px]" />
+                        <div className="pointer-events-none absolute inset-y-8 right-9 w-4 rounded-full bg-gradient-to-l from-white/14 to-transparent blur-[2px]" />
+
+                        {/* 大理石与拉丝金边旋转底座 */}
+                        <div className="pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 w-[74%] max-w-[360px] flex flex-col items-center">
+                          <div className="w-full h-5 rounded-[100%] bg-gradient-to-b from-[#FAF5EA]/85 via-[#DDD2BE]/75 to-[#9B8765]/75 border border-[#EED79C]/75 shadow-[0_10px_26px_rgba(0,0,0,0.5)]" />
+                          <div className="w-[86%] h-3 -mt-1.5 rounded-b-[100%] bg-gradient-to-r from-[#675231] via-[#D4AE62] to-[#675231] opacity-90" />
+                        </div>
+
+                        <div className="relative z-10 w-full h-full">
+                          <FoldStage3D
+                            ref={pedestalStageRef}
+                            box={cabinetStageData.box}
+                            stems={cabinetStageData.stems}
+                            foldProgress={1}
+                            pureBloomMode={cabinetStageData.pureBloomMode}
+                            atmosphere={cabinetStageData.atmosphere}
+                            theme="dark"
+                            autoRotate={pedestalSpinning}
+                            interactive
+                            initialPreset="threeQuarter"
+                          />
+                        </div>
+
+                        <div className="pointer-events-none absolute bottom-2 right-3.5 text-[10px] text-white/65 font-serif">
+                          360° 自动缓转 · 按住可手动旋转/缩放细看
+                        </div>
+                      </div>
+
+                      {/* 底部黄铜展品铭牌条 */}
+                      <div className="px-3.5 sm:px-5 py-3 bg-[#122725]/95 border-t border-[#C9A45A]/30 flex flex-wrap items-center justify-between gap-2.5">
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="font-serif text-sm sm:text-base font-bold text-[#FAF5E8] truncate">
+                              《{cabinetStageData.title}》
+                            </span>
+                            {cabinetStageData.unlocked ? (
+                              <span className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full bg-[#C9A45A]/22 border border-[#E5C982]/55 text-[#F6E4B4] text-[10px] font-serif">
+                                <Award className="w-2.5 h-2.5" />
+                                <span>
+                                  永恒封存 #{String(Math.max(1, activeCabinetIndex + 1)).padStart(2, '0')}
+                                </span>
+                              </span>
+                            ) : (
+                              <span className="px-2 py-0.5 rounded-full bg-white/10 text-white/75 text-[10px] font-serif">
+                                {cabinetStageData.isPreviewOnly ? '未入柜预展' : '灵感草稿'}
+                              </span>
+                            )}
+                          </div>
+                          <div className="text-[11px] text-white/70 mt-0.5 tabular-nums">
+                            {cabinetStageData.structureName} · {cabinetStageData.stemCount} 枝 · 减碳{' '}
+                            {(2.2 + Math.max(1, cabinetStageData.stemCount) * 0.09).toFixed(1)} kg CO₂
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-1.5 shrink-0 flex-wrap">
+                          {activeCabinetDesign ? (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  onLoadSavedDesign(activeCabinetDesign);
+                                  onClose();
+                                }}
+                                className="px-3 py-1.5 rounded-full bg-white/14 hover:bg-white/24 text-white text-[11px] font-serif cursor-pointer"
+                              >
+                                摆回主展台编辑
+                              </button>
+                              {!activeCabinetDesign.unlocked ? (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    onLoadSavedDesign(activeCabinetDesign);
+                                    onClose();
+                                    onRequestSeal();
+                                  }}
+                                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-[#C9A45A] hover:bg-[#B89146] text-[#172826] text-[11px] font-serif font-semibold cursor-pointer"
+                                >
+                                  <Lock className="w-3 h-3" />
+                                  <span>¥0.99 永久封存</span>
+                                </button>
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    onLoadSavedDesign(activeCabinetDesign);
+                                    setTab('public');
+                                    setPublishOpen(true);
+                                  }}
+                                  className="px-3 py-1.5 rounded-full bg-[#C9A45A] hover:bg-[#B89146] text-[#172826] text-[11px] font-serif font-semibold cursor-pointer"
+                                >
+                                  展出到公共花廊
+                                </button>
+                              )}
+                            </>
+                          ) : (
+                            <>
+                              <button
+                                type="button"
+                                onClick={onArchiveCurrent}
+                                className="px-3 py-1.5 rounded-full bg-white/14 hover:bg-white/24 text-white text-[11px] font-serif cursor-pointer"
+                              >
+                                放入私人展柜
+                              </button>
+                              {!isCurrentUnlocked && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    onClose();
+                                    onRequestSeal();
+                                  }}
+                                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-[#C9A45A] hover:bg-[#B89146] text-[#172826] text-[11px] font-serif font-semibold cursor-pointer"
+                                >
+                                  <Lock className="w-3 h-3" />
+                                  <span>¥0.99 永久封存入柜</span>
+                                </button>
+                              )}
+                            </>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* 统计卡条 */}
                     <div className="grid grid-cols-3 gap-2.5">
-                      <div className="rounded-xl bg-[#F2FAF7] border border-[#5E8E85]/22 p-3 text-center">
+                      <div className="rounded-xl bg-[#F2FAF7] border border-[#5E8E85]/22 p-2.5 text-center">
                         <div className="text-[11px] text-[#4C756E] font-serif">已收藏花匣</div>
-                        <div className="font-editorial text-2xl font-bold text-[#1D3A37] tabular-nums mt-0.5">
+                        <div className="font-editorial text-xl sm:text-2xl font-bold text-[#1D3A37] tabular-nums mt-0.5">
                           {savedDesigns.length}
                         </div>
                         <div className="text-[10px] text-[#5B867F]">
                           已封存 {mySealedCount} 匣
                         </div>
                       </div>
-                      <div className="rounded-xl bg-[#F5F9F2] border border-[#6E9B79]/25 p-3 text-center">
+                      <div className="rounded-xl bg-[#F5F9F2] border border-[#6E9B79]/25 p-2.5 text-center">
                         <div className="text-[11px] text-[#4C756E] font-serif">我的零碳贡献</div>
-                        <div className="font-editorial text-2xl font-bold text-[#2F6A52] tabular-nums mt-0.5">
+                        <div className="font-editorial text-xl sm:text-2xl font-bold text-[#2F6A52] tabular-nums mt-0.5">
                           {myCarbonSaved} kg
                         </div>
                         <div className="text-[10px] text-[#547E6B]">减少鲜花冷链碳排</div>
                       </div>
-                      <div className="rounded-xl bg-[#FCF8EE] border border-[#C9A45A]/35 p-3 text-center">
+                      <div className="rounded-xl bg-[#FCF8EE] border border-[#C9A45A]/35 p-2.5 text-center">
                         <div className="text-[11px] text-[#7B5D27] font-serif">可用封存额度</div>
-                        <div className="font-editorial text-2xl font-bold text-[#8A6421] tabular-nums mt-0.5">
+                        <div className="font-editorial text-xl sm:text-2xl font-bold text-[#8A6421] tabular-nums mt-0.5">
                           {quotaBalance}
                         </div>
                         <div className="text-[10px] text-[#927035]">随时抵扣入柜</div>
                       </div>
                     </div>
 
-                    <div className="rounded-xl border border-[#5E8E85]/26 bg-white/86 p-3.5 flex flex-wrap items-center justify-between gap-2.5">
+                    {/* 底部：将当前作品入柜按钮 + 藏品架切换列表 */}
+                    <div className="rounded-xl border border-[#5E8E85]/26 bg-white/86 p-3 flex flex-wrap items-center justify-between gap-2">
                       <div className="text-xs text-[#2B5751]">
-                        <span className="font-serif font-semibold">当前展台作品：</span>
+                        <span className="font-serif font-semibold">主展台当前作品：</span>
                         《{box.boxTitle || '未命名花匣'}》 · {stems.length} 枝
                       </div>
                       <div className="flex items-center gap-2">
                         <button
                           type="button"
                           onClick={onArchiveCurrent}
-                          className="px-3 py-1.5 rounded-full bg-[#EAF5F1] hover:bg-[#D9ECE6] border border-[#5E8E85]/30 text-xs font-serif text-[#1D3A37] cursor-pointer"
+                          className="px-3 py-1 rounded-full bg-[#EAF5F1] hover:bg-[#D9ECE6] border border-[#5E8E85]/30 text-xs font-serif text-[#1D3A37] cursor-pointer"
                         >
-                          先存为展柜草稿
+                          收录当前作品入柜
                         </button>
-                        {!isCurrentUnlocked && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              onClose();
-                              onRequestSeal();
-                            }}
-                            className="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-full bg-[#356D65] hover:bg-[#27544D] text-white text-xs font-serif cursor-pointer shadow-xs"
-                          >
-                            <Lock className="w-3 h-3" />
-                            <span>¥0.99 永久封存入柜</span>
-                          </button>
-                        )}
                       </div>
                     </div>
 
-                    {savedDesigns.length === 0 ? (
-                      <div className="rounded-xl border border-dashed border-[#5E8E85]/35 bg-[#F8FCFA] py-10 px-4 text-center space-y-2">
-                        <div className="font-serif text-sm font-semibold text-[#1D3A37]">
-                          你的私人玻璃展柜还空着第一座展台
+                    {savedDesigns.length > 0 && (
+                      <div className="space-y-2">
+                        <div className="text-xs font-serif font-semibold text-[#2E5953] flex items-center justify-between">
+                          <span>私人藏品架（点击任意作品立即切到上方 360° 旋转展台）</span>
+                          <span className="text-[10px] font-normal text-[#5C837C]">
+                            共 {savedDesigns.length} 件
+                          </span>
                         </div>
-                        <p className="text-xs text-[#547D76] max-w-md mx-auto leading-relaxed">
-                          你可以点击上方「先存为展柜草稿」保存灵感，或花 ¥0.99 盖上永恒火漆封存——领取专属馆藏编号、无水印双面明信片与 1:1 实体折盒刀版。
-                        </p>
-                      </div>
-                    ) : (
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        {savedDesigns.map((d, idx) => (
-                          <div
-                            key={d.id}
-                            className="rounded-xl border border-[#5E8E85]/26 bg-white/90 p-3.5 flex flex-col gap-2 shadow-2xs"
-                          >
-                            <div className="flex items-start justify-between gap-2">
-                              <div className="flex items-center gap-2.5 min-w-0">
-                                <span
-                                  className="w-9 h-9 rounded-full border-2 border-white shadow-xs shrink-0"
-                                  style={{ backgroundColor: d.paperHex }}
-                                />
-                                <div className="min-w-0">
-                                  <div className="font-serif text-sm font-bold text-[#1D3A37] truncate">
-                                    {d.title}
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                          {savedDesigns.map((d, idx) => {
+                            const isOnPedestal = activeCabinetDesign?.id === d.id;
+                            return (
+                              <div
+                                key={d.id}
+                                onClick={() => {
+                                  setActiveCabinetId(d.id);
+                                  setPedestalSpinning(true);
+                                }}
+                                className={`rounded-xl border p-3 flex flex-col gap-2 transition-all cursor-pointer ${
+                                  isOnPedestal
+                                    ? 'border-[#C9A45A] bg-[#FEFBF3] shadow-xs ring-1 ring-[#C9A45A]/35'
+                                    : 'border-[#5E8E85]/26 bg-white/90 hover:border-[#356D65]/50 shadow-2xs'
+                                }`}
+                              >
+                                <div className="flex items-start justify-between gap-2">
+                                  <div className="flex items-center gap-2.5 min-w-0">
+                                    <span
+                                      className="w-8 h-8 rounded-full border-2 border-white shadow-xs shrink-0"
+                                      style={{ backgroundColor: d.paperHex }}
+                                    />
+                                    <div className="min-w-0">
+                                      <div className="font-serif text-sm font-bold text-[#1D3A37] truncate flex items-center gap-1.5">
+                                        <span>{d.title}</span>
+                                      </div>
+                                      <div className="text-[11px] text-[#537D76] tabular-nums">
+                                        {d.structureName} · {d.stemCount} 枝 · 减碳{' '}
+                                        {(2.2 + d.stemCount * 0.09).toFixed(1)}kg
+                                      </div>
+                                    </div>
                                   </div>
-                                  <div className="text-[11px] text-[#537D76] tabular-nums">
-                                    {d.structureName} · {d.stemCount} 枝 · 减碳 {(2.2 + d.stemCount * 0.09).toFixed(1)}kg
+                                  {isOnPedestal ? (
+                                    <span className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full bg-[#356D65] text-white text-[10px] font-serif shrink-0">
+                                      <RotateCw className="w-2.5 h-2.5" />
+                                      <span>展台旋转中</span>
+                                    </span>
+                                  ) : d.unlocked ? (
+                                    <span className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full bg-[#FBF4E2] border border-[#C9A45A]/60 text-[#876224] text-[10px] font-serif shrink-0">
+                                      <CheckCircle2 className="w-2.5 h-2.5" />
+                                      <span>已封存 #{String(idx + 1).padStart(2, '0')}</span>
+                                    </span>
+                                  ) : (
+                                    <span className="px-2 py-0.5 rounded-full bg-[#EDF5F2] text-[#567E77] text-[10px] font-serif shrink-0">
+                                      灵感草稿
+                                    </span>
+                                  )}
+                                </div>
+
+                                <div
+                                  className="flex items-center justify-between gap-2 pt-2 border-t border-[#5E8E85]/14"
+                                  onClick={(e) => e.stopPropagation()}
+                                >
+                                  <div className="flex items-center gap-1.5">
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setActiveCabinetId(d.id);
+                                        setPedestalSpinning(true);
+                                      }}
+                                      className={`px-2.5 py-1 rounded-full text-[11px] font-serif cursor-pointer ${
+                                        isOnPedestal
+                                          ? 'bg-[#C9A45A]/20 text-[#7A571C] font-medium'
+                                          : 'bg-[#FBF4E2] hover:bg-[#F3E5BE] text-[#7A571C]'
+                                      }`}
+                                    >
+                                      {isOnPedestal ? '正在旋转赏鉴' : '放上旋转台'}
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        onLoadSavedDesign(d);
+                                        onClose();
+                                      }}
+                                      className="px-2.5 py-1 rounded-full bg-[#EAF5F1] hover:bg-[#D8ECE6] text-[11px] font-serif text-[#1D3A37] cursor-pointer"
+                                    >
+                                      编辑
+                                    </button>
                                   </div>
+                                  {!d.unlocked ? (
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        onLoadSavedDesign(d);
+                                        onClose();
+                                        onRequestSeal();
+                                      }}
+                                      className="px-2.5 py-1 rounded-full bg-[#356D65] hover:bg-[#27544D] text-white text-[11px] font-serif cursor-pointer"
+                                    >
+                                      ¥0.99 封存
+                                    </button>
+                                  ) : (
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        onLoadSavedDesign(d);
+                                        setTab('public');
+                                        setPublishOpen(true);
+                                      }}
+                                      className="px-2.5 py-1 rounded-full bg-[#FBF4E2] hover:bg-[#F5E7C4] border border-[#C9A45A]/55 text-[#7F5C21] text-[11px] font-serif cursor-pointer"
+                                    >
+                                      展出花廊
+                                    </button>
+                                  )}
                                 </div>
                               </div>
-                              {d.unlocked ? (
-                                <span className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full bg-[#FBF4E2] border border-[#C9A45A]/60 text-[#876224] text-[10px] font-serif shrink-0">
-                                  <CheckCircle2 className="w-2.5 h-2.5" />
-                                  <span>已封存 #{String(idx + 1).padStart(2, '0')}</span>
-                                </span>
-                              ) : (
-                                <span className="px-2 py-0.5 rounded-full bg-[#EDF5F2] text-[#567E77] text-[10px] font-serif shrink-0">
-                                  灵感草稿
-                                </span>
-                              )}
-                            </div>
-
-                            <div className="flex items-center justify-between gap-2 pt-2 border-t border-[#5E8E85]/14">
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  onLoadSavedDesign(d);
-                                  onClose();
-                                }}
-                                className="px-3 py-1 rounded-full bg-[#EAF5F1] hover:bg-[#D8ECE6] text-[11px] font-serif text-[#1D3A37] cursor-pointer"
-                              >
-                                摆回 3D 展台
-                              </button>
-                              {!d.unlocked ? (
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    onLoadSavedDesign(d);
-                                    onClose();
-                                    onRequestSeal();
-                                  }}
-                                  className="px-3 py-1 rounded-full bg-[#356D65] hover:bg-[#27544D] text-white text-[11px] font-serif cursor-pointer"
-                                >
-                                  ¥0.99 封存入藏
-                                </button>
-                              ) : (
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    onLoadSavedDesign(d);
-                                    setTab('public');
-                                    setPublishOpen(true);
-                                  }}
-                                  className="px-3 py-1 rounded-full bg-[#FBF4E2] hover:bg-[#F5E7C4] border border-[#C9A45A]/55 text-[#7F5C21] text-[11px] font-serif cursor-pointer"
-                                >
-                                  展出到花廊
-                                </button>
-                              )}
-                            </div>
-                          </div>
-                        ))}
+                            );
+                          })}
+                        </div>
                       </div>
                     )}
                   </div>
