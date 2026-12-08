@@ -150,11 +150,11 @@ export function OpeningCurtain({ playSignal = 0, holdOpen = false, onOpened }: O
                 className="absolute -top-[72px] sm:-top-[82px] left-1/2 -translate-x-1/2 w-24 sm:w-28 z-30"
               />
 
-              {/* 左下莫奈睡莲与玫瑰花簇 */}
+              {/* 左下莫奈睡莲与玫瑰花簇（360 窄屏略缩小外移，绝不压住文字） */}
               <RococoProp
                 name="flora"
                 priority
-                className="absolute -bottom-9 -left-10 sm:-left-14 w-28 sm:w-32 z-30 -rotate-12"
+                className="absolute -bottom-11 -left-7 min-[420px]:-bottom-9 min-[420px]:-left-10 sm:-left-14 w-20 min-[420px]:w-28 sm:w-32 z-30 -rotate-12"
               />
 
               {/* 右上停落的雾蓝水彩蝶 */}
@@ -166,7 +166,7 @@ export function OpeningCurtain({ playSignal = 0, holdOpen = false, onOpened }: O
 
               {/* 椭圆棉纸铭牌主体（轻量双层投影，避免 5 层超大 inset+spread 阴影拖慢合成） */}
               <div
-                className="relative w-[320px] sm:w-[420px] px-8 sm:px-12 pt-14 sm:pt-16 pb-11 sm:pb-12 rounded-[999px] bg-[#FAF9F5]/96 border border-[#65978E]/45 flex flex-col items-center"
+                className="relative w-[min(320px,calc(100vw-32px))] sm:w-[420px] px-6 sm:px-12 pt-14 sm:pt-16 pb-10 sm:pb-12 rounded-[999px] bg-[#FAF9F5]/96 border border-[#65978E]/45 flex flex-col items-center"
                 style={{
                   boxShadow:
                     'inset 0 0 0 6px rgba(250,249,245,0.96), inset 0 0 0 7.5px rgba(104,154,144,0.44), 0 18px 36px -14px rgba(24,60,56,0.24)',

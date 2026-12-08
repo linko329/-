@@ -2487,7 +2487,12 @@ export class PapierFlora3DController {
     this.currentPanX += (this.targetPanX - this.currentPanX) * lerp;
     this.currentPanZ += (this.targetPanZ - this.currentPanZ) * lerp;
 
-    const portraitBoost = this.camera.aspect < 0.95 ? 1.48 : 1.0;
+    // 连续适配任意屏宽纵横比（360 窄手机 0.46 → 480 大屏手机 0.56 → 平板竖屏 0.75 → 平板横屏/桌面 1.3+），无硬切缩放跳变
+    const aspect = Math.max(0.42, this.camera.aspect);
+    const portraitBoost =
+      aspect < 1.0
+        ? Math.min(1.52, Math.max(1.0, 1.0 + (1.0 - aspect) * 0.92))
+        : 1.0;
     const effectiveDist = this.currentDistance * portraitBoost;
     const rHoriz = effectiveDist * Math.cos(this.currentPitch);
     this.camera.position.set(

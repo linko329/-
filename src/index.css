@@ -152,6 +152,12 @@
 }
 
 @layer base {
+  html {
+    -webkit-tap-highlight-color: transparent;
+    -webkit-text-size-adjust: 100%;
+    overscroll-behavior: none;
+  }
+
   html,
   body,
   #root {
@@ -165,6 +171,31 @@
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     text-rendering: optimizeLegibility;
+    overscroll-behavior: none;
+  }
+
+  /* 移动端与平板原生触控质感：消除 300ms 点击延迟、禁止长按误选按钮文字、提供按下即反馈 */
+  button,
+  a,
+  [role="button"] {
+    touch-action: manipulation;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+  }
+
+  button:active:not(:disabled),
+  [role="button"]:active {
+    transform: scale(0.97);
+  }
+
+  /* 触屏设备输入框保持 16px 字号，彻底杜绝 iOS Safari 聚焦输入时整页意外放大 */
+  @media (pointer: coarse) {
+    input:not([type="range"]):not([type="checkbox"]):not([type="radio"]),
+    textarea,
+    select {
+      font-size: 16px !important;
+    }
   }
 
   ::selection {
@@ -291,8 +322,10 @@ input[type="range"].monet-slider::-webkit-slider-thumb {
   transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-input[type="range"].monet-slider::-webkit-slider-thumb:hover {
-  transform: scale(1.18);
+@media (hover: hover) and (pointer: fine) {
+  input[type="range"].monet-slider::-webkit-slider-thumb:hover {
+    transform: scale(1.18);
+  }
 }
 
 /* 莫奈睡莲飘瓣动画 */
@@ -326,8 +359,8 @@ input[type="range"].monet-slider::-webkit-slider-thumb:hover {
   }
 }
 
-/* 移动端 GPU 流畅度优化：避免 10+ 层 backdrop-blur 叠加在实时 WebGL 画布上导致每帧重算高斯模糊掉帧 */
-@media (max-width: 767px) {
+/* 移动端与平板 GPU 流畅度优化：避免 backdrop-blur 叠加在实时 WebGL 画布上掉帧 */
+@media (max-width: 1023px) {
   [class*="backdrop-blur"] {
     backdrop-filter: none !important;
     -webkit-backdrop-filter: none !important;

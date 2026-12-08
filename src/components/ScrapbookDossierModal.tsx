@@ -89,7 +89,7 @@ export function ScrapbookDossierModal({
             exit={{ opacity: 0, scale: 0.97, y: 10 }}
             transition={{ type: 'spring', stiffness: 280, damping: 28 }}
             onClick={(e) => e.stopPropagation()}
-            className="relative w-full max-w-[calc(100vw-24px)] sm:max-w-6xl max-h-[90vh] scrapbook-canvas-board rounded-2xl overflow-visible my-auto"
+            className="relative w-full max-w-[calc(100vw-24px)] sm:max-w-6xl max-h-[90dvh] scrapbook-canvas-board rounded-2xl overflow-visible my-auto"
           >
             {/* 底层白描植物暗纹 */}
             <BotanicalLineWatermark className="absolute right-4 bottom-2 w-80 h-80 text-white/30" />
@@ -170,7 +170,7 @@ export function ScrapbookDossierModal({
             </div>
 
             {/* 主内容滚动区：移动端展页优先居顶，桌面端左拼贴目录卡 + 右核心纸页 */}
-            <div className="relative z-20 px-3.5 sm:px-8 pb-6 pt-1.5 sm:pt-2 max-h-[calc(90vh-116px)] xl:max-h-[calc(90vh-76px)] overflow-y-auto">
+            <div className="relative z-20 px-3.5 sm:px-8 pb-6 pt-1.5 sm:pt-2 max-h-[calc(90dvh-116px)] xl:max-h-[calc(90dvh-76px)] overflow-y-auto overscroll-contain">
               <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 sm:gap-5 items-start">
                 {/* 左侧 3 栏：桌面端居左目录与成本便签，移动端自动退至核心内容下方 */}
                 <div className="xl:col-span-3 order-2 xl:order-1 space-y-4">

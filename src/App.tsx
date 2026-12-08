@@ -991,8 +991,8 @@ export function App() {
 
       {/* 2. 全视口透明 3D 折叠花匣核心舞台（无卡片边框，直接漂浮于莫奈莲池之上） */}
       <main
-        className={`absolute inset-0 z-10 transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] pb-24 sm:pb-24 pt-14 sm:pt-4 ${
-          coffretOpen ? 'lg:pl-[430px]' : 'lg:pl-[330px]'
+        className={`absolute inset-0 z-10 transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] pb-28 sm:pb-24 pt-14 sm:pt-6 lg:pt-4 ${
+          coffretOpen ? 'md:pl-[396px] lg:pl-[430px]' : 'md:pl-[68px] lg:pl-[330px]'
         }`}
       >
         <div className="relative w-full h-full">
@@ -1220,19 +1220,19 @@ export function App() {
             animate={{ opacity: 1, x: 0 }}
             exit={{ opacity: 0, x: -24 }}
             transition={{ duration: 0.42, ease: [0.22, 1, 0.36, 1] }}
-            className="fixed left-3.5 md:left-[88px] top-3.5 md:top-10 bottom-24 z-20 w-[calc(100vw-28px)] sm:w-[320px] flex flex-col justify-between pointer-events-none"
+            className="fixed left-3.5 md:left-[84px] top-[calc(0.875rem+env(safe-area-inset-top,0px))] md:top-6 xl:top-10 bottom-28 md:bottom-[136px] lg:bottom-[104px] z-20 w-[calc(100vw-28px)] sm:w-[290px] lg:w-[320px] flex flex-col justify-between pointer-events-none"
           >
             {/* 顶部诗意刊头（无任何盒子与卡片底色） */}
             <div className="space-y-1.5 sm:space-y-2 pointer-events-auto">
               <div
-                className="font-editorial text-[9px] sm:text-[11px] tracking-[0.12em] sm:tracking-[0.26em] uppercase max-w-[162px] sm:max-w-none truncate"
+                className="font-editorial text-[9px] min-[420px]:text-[10px] sm:text-[11px] tracking-[0.12em] sm:tracking-[0.24em] uppercase max-w-[172px] min-[420px]:max-w-[260px] sm:max-w-none truncate"
                 style={{ color: 'var(--monet-hero-sub)' }}
               >
                 Giverny · Atelier de Pliage
               </div>
 
               <h1
-                className="font-script text-[44px] sm:text-[64px] leading-[0.86] font-normal -ml-0.5 sm:-ml-1"
+                className="font-script text-[36px] min-[420px]:text-[50px] sm:text-[58px] lg:text-[64px] leading-[0.88] font-normal -ml-0.5 sm:-ml-1 max-w-[175px] min-[420px]:max-w-none"
                 style={{ color: 'var(--monet-hero-ink)' }}
               >
                 Papier Flora
@@ -1246,7 +1246,7 @@ export function App() {
                   纸花匣
                 </span>
                 <span
-                  className="hidden md:inline text-xs font-serif whitespace-nowrap shrink-0"
+                  className="hidden xl:inline text-xs font-serif whitespace-nowrap shrink-0"
                   style={{ color: 'var(--monet-hero-sub)' }}
                 >
                   {currentStructureMeta?.name}
@@ -1270,8 +1270,8 @@ export function App() {
                     color: 'var(--monet-hero-ink)',
                   }}
                 >
-                  <span className="sm:hidden">✎ 刻字</span>
-                  <span className="hidden sm:inline">✎ 盒身刻字</span>
+                  <span className="min-[420px]:hidden">✎ 刻字</span>
+                  <span className="hidden min-[420px]:inline">✎ 盒身刻字</span>
                 </button>
                 <button
                   type="button"
@@ -1294,7 +1294,7 @@ export function App() {
                     showToast(`已切换为「${nextMeta?.name}」花器造型`);
                   }}
                   title="点击切换 4 款花器造型"
-                  className="md:hidden inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10.5px] font-serif border cursor-pointer active:scale-95 transition-transform whitespace-nowrap shrink-0"
+                  className="xl:hidden inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10.5px] font-serif border cursor-pointer active:scale-95 transition-transform whitespace-nowrap shrink-0"
                   style={{
                     backgroundColor: isDusk
                       ? 'rgba(22, 52, 56, 0.84)'
@@ -1317,7 +1317,7 @@ export function App() {
               </div>
 
               <p
-                className="hidden sm:block text-xs leading-[1.8] max-w-[272px] pt-1.5"
+                className="hidden lg:block text-xs leading-[1.8] max-w-[272px] pt-1.5"
                 style={{ color: 'var(--monet-hero-sub)' }}
               >
                 {atmosphere === 'christmas'
@@ -1357,19 +1357,19 @@ export function App() {
                 })}
               </div>
 
-              {/* 移动端 3D 手势微提示（紧跟天光条下方留白处，不挡花不占地） */}
+              {/* 移动端与竖屏平板 3D 触控手势微提示（360–1023px，紧跟刊头下方留白处不挡花） */}
               <div
-                className="flex md:hidden items-center gap-1 text-[10px] font-serif pt-0.5 pointer-events-none select-none opacity-85"
+                className="flex lg:hidden items-center gap-1 text-[10px] min-[420px]:text-[10.5px] font-serif pt-0.5 pointer-events-none select-none opacity-85"
                 style={{ color: 'var(--monet-hero-sub)' }}
               >
-                <span>单指旋转 · 双指缩放并上下平移</span>
+                <span>单指旋转 · 双指缩放并上下平移 · 点右侧「牌」看字</span>
               </div>
             </div>
 
-            {/* 中段极细无框目录触发链（参考视频一左侧纤细叙事索引，桌面端呈现） */}
+            {/* 中段极细无框目录触发链（1280px+ 桌面宽屏呈现，确保 768/1024 平板竖横屏左下色卡距底栏恒有充裕留白） */}
             <nav
               aria-label="工坊章节入口"
-              className="hidden md:flex flex-col gap-2.5 my-auto pointer-events-auto max-w-[264px]"
+              className="hidden xl:flex flex-col gap-2.5 my-auto pointer-events-auto max-w-[264px]"
             >
               {[
                 {
@@ -1586,7 +1586,7 @@ export function App() {
             animate={{ opacity: 1, x: 0 }}
             exit={{ opacity: 0, x: -32 }}
             transition={{ type: 'spring', stiffness: 280, damping: 29 }}
-            className="fixed left-3 md:left-[76px] top-3 bottom-3 md:top-4 md:bottom-4 z-50 md:z-30 w-[calc(100vw-24px)] sm:w-[366px] coffret-drawer-shell rounded-2xl p-2 sm:p-2.5 flex flex-col overflow-visible"
+            className="fixed left-3 md:left-[76px] top-[calc(0.75rem+env(safe-area-inset-top,0px))] bottom-[calc(0.75rem+env(safe-area-inset-bottom,0px))] md:top-4 md:bottom-4 z-50 md:z-30 w-[calc(100vw-24px)] sm:w-[366px] max-w-[400px] coffret-drawer-shell rounded-2xl p-2 sm:p-2.5 flex flex-col overflow-visible"
           >
             {/* 真实水彩破框贴纸：右上角珍珠丝带蝴蝶结 + 左下角复古花艺剪 */}
             <RococoProp
@@ -1887,12 +1887,12 @@ export function App() {
         )}
       </AnimatePresence>
 
-      {/* 6. 右上角轻盈视角、器型一键切换与解锁浮岛 */}
-      <div className="fixed top-4 right-4 sm:right-5 z-30 flex items-center gap-2">
-        {/* 四种真实花艺器型一键切换条（圆形抱抱桶 / 云朵花束 / 丝带花袋 / 立体花卡） */}
+      {/* 6. 右上角轻盈视角、器型一键切换与解锁浮岛（严格防 640px/768px 平板与左上主标题撞车！） */}
+      <div className="fixed top-[calc(0.875rem+env(safe-area-inset-top,0px))] lg:top-4 right-3 sm:right-5 z-30 flex items-center gap-1.5 sm:gap-2">
+        {/* 四种真实花艺器型一键切换条（桌面宽屏 1280px+ 展示，避免 1024px 平板横屏拥挤） */}
         <div
           data-tour="vessel"
-          className="hidden lg:flex items-center gap-0.5 px-1.5 py-1 rounded-full border backdrop-blur-none text-[11px] font-serif"
+          className="hidden xl:flex items-center gap-0.5 px-1.5 py-1 rounded-full border backdrop-blur-none text-[11px] font-serif"
           style={{
             backgroundColor: isDusk ? 'rgba(22, 56, 60, 0.84)' : 'rgba(251, 250, 246, 0.88)',
             borderColor: 'var(--monet-border-strong)',
@@ -1934,7 +1934,7 @@ export function App() {
         </div>
 
         <div
-          className="hidden sm:flex items-center gap-0.5 px-1.5 py-1 rounded-full border backdrop-blur-none text-[11px]"
+          className="hidden lg:flex items-center gap-0.5 px-1.5 py-1 rounded-full border backdrop-blur-none text-[11px]"
           style={{
             backgroundColor: isDusk ? 'rgba(22, 56, 60, 0.84)' : 'rgba(251, 250, 246, 0.86)',
             borderColor: 'var(--monet-border-strong)',
@@ -1985,7 +1985,7 @@ export function App() {
           type="button"
           onClick={() => setShopOpen(true)}
           title="查看花礼交付商品与价格套餐"
-          className="hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border backdrop-blur-none text-xs font-serif transition-colors cursor-pointer whitespace-nowrap"
+          className="hidden lg:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border backdrop-blur-none text-xs font-serif transition-colors cursor-pointer whitespace-nowrap"
           style={{
             backgroundColor: isDusk ? 'rgba(24, 58, 62, 0.78)' : 'rgba(251, 250, 246, 0.86)',
             borderColor: 'var(--monet-border-strong)',
@@ -2060,9 +2060,9 @@ export function App() {
         </div>
       </div>
 
-      {/* 桌面端右上角 3D 视角操作微说明（位于视角切换栏正下方，让用户一眼知道右键可上下平移看铭牌） */}
+      {/* 桌面端右上角 3D 视角操作微说明（1024px+ 展示，平板竖屏走左侧触控手势提示） */}
       <div
-        className="hidden sm:flex fixed right-4 top-[54px] z-20 items-center gap-1.5 px-2.5 py-1 rounded-full border text-[10.5px] font-serif pointer-events-none select-none"
+        className="hidden lg:flex fixed right-4 top-[54px] z-20 items-center gap-1.5 px-2.5 py-1 rounded-full border text-[10.5px] font-serif pointer-events-none select-none"
         style={{
           backgroundColor: isDusk ? 'rgba(20, 50, 54, 0.72)' : 'rgba(252, 250, 246, 0.80)',
           borderColor: 'var(--monet-border)',
@@ -2076,11 +2076,11 @@ export function App() {
         <span>滚轮微距放大</span>
       </div>
 
-      {/* 6.5 移动端右侧 3D 操控胶囊（打开盒匣或 AI 配花时自动退让绝不叠字）+ 底栏上方完整工坊功能条 */}
+      {/* 6.5 移动端与竖屏平板右侧 3D 操控胶囊（360–1023px 通用，打开盒匣或 AI 配花时自动退让绝不叠字） */}
       {!coffretOpen && !aiFloristOpen && (
         <>
           <div
-            className="fixed right-2.5 bottom-[168px] z-20 flex md:hidden flex-col items-center gap-0.5 p-1 rounded-full border shadow-xs"
+            className="fixed right-2.5 sm:right-4 bottom-[calc(172px+env(safe-area-inset-bottom,0px))] md:bottom-[138px] z-20 flex lg:hidden flex-col items-center gap-0.5 p-1 rounded-full border shadow-xs"
             style={{
               backgroundColor: isDusk ? 'rgba(22, 56, 60, 0.86)' : 'rgba(252, 251, 248, 0.92)',
               borderColor: 'var(--monet-border-strong)',
@@ -2189,13 +2189,13 @@ export function App() {
             </button>
           </div>
 
-          {/* 移动端专属工坊快捷栏（完整承接 PC 左侧竖栏：单花鉴赏 / 商品 / 档案 / 实况 / 归档 / 扉页） */}
+          {/* 移动端专属工坊快捷栏（360–767px 承接 PC 左侧竖栏：单花 / 商品 / 展柜 / 实况 / 归档 / 扉页） */}
           <nav
             aria-label="移动端工坊扩展功能栏"
-            className="fixed bottom-[122px] left-3 right-3 z-20 flex md:hidden justify-center pointer-events-none"
+            className="fixed bottom-[calc(124px+env(safe-area-inset-bottom,0px))] left-3 right-3 z-20 flex md:hidden justify-center pointer-events-none"
           >
             <div
-              className="pointer-events-auto w-full max-w-[440px] flex items-center justify-between gap-1 px-1.5 py-1 rounded-full border backdrop-blur-none shadow-xs"
+              className="pointer-events-auto w-full max-w-[480px] flex items-center justify-between gap-1 px-1.5 py-1 rounded-full border backdrop-blur-none shadow-xs"
               style={{
                 backgroundColor: isDusk ? 'rgba(22, 56, 60, 0.78)' : 'rgba(251, 250, 246, 0.86)',
                 borderColor: 'var(--monet-border-strong)',
@@ -2285,9 +2285,9 @@ export function App() {
         </>
       )}
 
-      {/* 6.8 桌面端轻量化 4 步创作引导条（定制 → 展柜花廊 → 火漆信封赠礼 → ¥0.99 封存，支持开启手把手操作导览） */}
+      {/* 6.8 桌面宽屏轻量化 4 步创作引导条（1280px+ 展示，避免 1024px 平板横屏与左下色卡拥挤） */}
       {!coffretOpen && journeyGuideVisible && (
-        <div className="hidden md:flex fixed bottom-[92px] left-3 right-3 md:pl-[74px] z-20 justify-center pointer-events-none">
+        <div className="hidden xl:flex fixed bottom-[92px] left-3 right-3 md:pl-[74px] z-20 justify-center pointer-events-none">
           <div
             className="pointer-events-auto inline-flex items-center gap-1 px-2.5 py-1 rounded-full border backdrop-blur-none text-[11px] font-serif shadow-2xs"
             style={{
@@ -2385,33 +2385,33 @@ export function App() {
         </div>
       )}
 
-      {/* 7. 底部居中悬浮洛可可蕾丝边折叠控制栏（精准复刻视频二底部带花边、蘸水笔与银怀表的悬浮条） */}
+      {/* 7. 底部居中悬浮洛可可蕾丝边折叠控制栏（全设备自适应：360/430/480 手机双行舒展、768 平板稳居中、1024+ 桌面单行） */}
       <div
-        className={`fixed bottom-3 sm:bottom-5 left-2 right-2 sm:left-3 sm:right-3 z-30 flex justify-center pointer-events-none transition-all duration-500 ${
-          coffretOpen ? 'lg:pl-[430px]' : 'md:pl-[74px]'
+        className={`fixed bottom-[calc(0.75rem+env(safe-area-inset-bottom,0px))] lg:bottom-5 left-2 right-2 sm:left-3 sm:right-3 z-30 flex justify-center pointer-events-none transition-all duration-500 ${
+          coffretOpen ? 'md:pl-[396px] lg:pl-[430px]' : 'md:pl-[74px]'
         }`}
       >
-        <div className="relative pointer-events-auto w-full max-w-[770px] rococo-lace-bar rounded-2xl overflow-visible">
+        <div className="relative pointer-events-auto w-full max-w-[540px] md:max-w-[620px] lg:max-w-[770px] rococo-lace-bar rounded-2xl overflow-visible">
           {/* 顶部微荷叶蕾丝花边 */}
           <div className="lace-border-top -mt-[9px] rounded-t-2xl pointer-events-none" />
 
-          {/* 视频二标志性破框物件：右上斜放银质蘸水笔 + 右下复古怀表（精准落在按钮外侧绝不挡字） */}
+          {/* 桌面宽屏标志性破框物件：右上蘸水笔 + 右下复古怀表（仅 xl 以上显示，绝不挤占手机和平板宽度） */}
           <RococoProp
             name="pen"
             soft
-            className="hidden sm:block absolute -top-9 -right-1 w-11 z-30 rotate-[44deg]"
+            className="hidden xl:block absolute -top-9 -right-1 w-11 z-30 rotate-[44deg]"
           />
           <RococoProp
             name="watch"
             soft
-            className="hidden sm:block absolute -bottom-3 -right-7 w-14 z-30 rotate-6"
+            className="hidden xl:block absolute -bottom-3 -right-7 w-14 z-30 rotate-6"
           />
 
-          <div className="px-2.5 sm:px-5 py-2 sm:py-2.5 flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 sm:gap-4">
+          <div className="px-2.5 min-[420px]:px-3.5 lg:px-5 py-2 lg:py-2.5 flex flex-wrap lg:flex-nowrap items-center justify-between gap-2 lg:gap-4">
             {/* 左侧：一键折展播放 + 实时折叠角度滑块 */}
             <div
               data-tour="fold"
-              className="flex items-center gap-2.5 flex-1 min-w-0 w-full sm:w-auto"
+              className="flex items-center gap-2.5 flex-1 min-w-0 w-full lg:w-auto"
             >
               <button
                 type="button"
@@ -2444,13 +2444,13 @@ export function App() {
               </div>
             </div>
 
-            {/* 右侧：快捷功能按钮（移动端紧凑单行，340–390px 窄屏下最右送礼按钮也稳稳在栏内绝不溢出） */}
-            <div className="flex items-center justify-between sm:justify-end gap-1 sm:gap-1.5 w-full sm:w-auto min-w-0 shrink-0 pr-0 sm:pr-8">
+            {/* 右侧：快捷功能按钮（360px 零溢出、420–480px 大屏手机舒展大触控区、768px 平板与 1024+ 桌面优雅单行） */}
+            <div className="flex items-center justify-between lg:justify-end gap-1 min-[420px]:gap-1.5 w-full lg:w-auto min-w-0 shrink-0 pr-0 xl:pr-8">
               <button
                 type="button"
                 data-tour="coffret"
                 onClick={() => setCoffretOpen((v) => !v)}
-                className={`md:hidden px-2 py-1.5 rounded-full text-[11px] font-serif border transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                className={`md:hidden px-2 min-[420px]:px-3 py-1.5 rounded-full text-[11px] min-[420px]:text-xs font-serif border transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                   coffretOpen
                     ? 'bg-[#377068] text-white border-[#377068]'
                     : 'bg-[#EBF5F2] text-[#1D3A37] border-[#5E8E85]/30'
@@ -2467,7 +2467,7 @@ export function App() {
                   setAiFloristOpen((v) => !v);
                 }}
                 title="AI 花艺师：一句话描述送礼对象、预算与风格，自动完成配花与选匣"
-                className={`inline-flex items-center gap-0.5 sm:gap-1 px-2 sm:px-2.5 py-1.5 rounded-full border text-[11px] sm:text-xs font-serif transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                className={`inline-flex items-center gap-0.5 min-[420px]:gap-1 px-2 min-[420px]:px-3 lg:px-2.5 py-1.5 rounded-full border text-[11px] min-[420px]:text-xs font-serif transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                   aiFloristOpen
                     ? 'bg-[#2C5F58] text-white border-[#2C5F58] shadow-xs'
                     : 'bg-gradient-to-r from-[#F6EFE2] to-[#EEF7F4] hover:from-[#F2E5CE] hover:to-[#E1F1EC] border-[#B69B66]/45 text-[#1D3A37]'
@@ -2489,7 +2489,7 @@ export function App() {
                   );
                 }}
                 title="一键在「枝叶自然」与「纯花无叶」花束之间切换"
-                className={`hidden sm:inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full border text-xs font-serif transition-colors cursor-pointer whitespace-nowrap ${
+                className={`hidden md:inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full border text-xs font-serif transition-colors cursor-pointer whitespace-nowrap ${
                   pureBloomMode
                     ? 'bg-[#C9788D] text-white border-[#B56077] shadow-xs'
                     : 'bg-white/90 hover:bg-[#EBF5F2] border-[#5E8E85]/30 text-[#2C5E57]'
@@ -2512,20 +2512,20 @@ export function App() {
                 type="button"
                 data-tour="flora"
                 onClick={() => setFloraModalOpen(true)}
-                className="inline-flex items-center gap-0.5 sm:gap-1 px-2 sm:px-3 py-1.5 rounded-full bg-[#EBF5F2] hover:bg-[#D9ECE7] border border-[#5E8E85]/30 text-[#1D3A37] text-[11px] sm:text-xs font-serif transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                className="inline-flex items-center gap-0.5 min-[420px]:gap-1 px-2 min-[420px]:px-3 py-1.5 rounded-full bg-[#EBF5F2] hover:bg-[#D9ECE7] border border-[#5E8E85]/30 text-[#1D3A37] text-[11px] min-[420px]:text-xs font-serif transition-colors cursor-pointer whitespace-nowrap shrink-0"
               >
-                <Flower2 className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-[#447C73] shrink-0" />
-                <span className="sm:hidden">插花{stems.length}</span>
-                <span className="hidden sm:inline">插花 ({stems.length})</span>
+                <Flower2 className="w-3 h-3 min-[420px]:w-3.5 min-[420px]:h-3.5 text-[#447C73] shrink-0" />
+                <span className="min-[420px]:hidden">插花{stems.length}</span>
+                <span className="hidden min-[420px]:inline">插花 ({stems.length})</span>
               </button>
 
               <button
                 type="button"
                 data-tour="postcard"
                 onClick={() => openDossierAt('gift')}
-                className="inline-flex items-center gap-0.5 sm:gap-1 px-2 sm:px-3.5 py-1.5 rounded-full bg-[#356D65] hover:bg-[#285650] text-white text-[11px] sm:text-xs font-serif transition-colors cursor-pointer whitespace-nowrap shadow-xs shrink-0"
+                className="inline-flex items-center gap-0.5 min-[420px]:gap-1 px-2 min-[420px]:px-3.5 py-1.5 rounded-full bg-[#356D65] hover:bg-[#285650] text-white text-[11px] min-[420px]:text-xs font-serif transition-colors cursor-pointer whitespace-nowrap shadow-xs shrink-0"
               >
-                <Mail className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" />
+                <Mail className="w-3 h-3 min-[420px]:w-3.5 min-[420px]:h-3.5 shrink-0" />
                 <span>明信片</span>
               </button>
 
@@ -2539,7 +2539,7 @@ export function App() {
                 }}
                 aria-label="火漆立体信封赠礼"
                 title="装进可打开的火漆信封发给好友（与明信片分开）"
-                className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-[#F7EFF3] hover:bg-[#EFE0E8] border border-[#CE9EAD]/45 text-[#7F4A60] flex items-center justify-center transition-colors cursor-pointer shrink-0"
+                className="w-7 h-7 min-[420px]:w-8 min-[420px]:h-8 rounded-full bg-[#F7EFF3] hover:bg-[#EFE0E8] border border-[#CE9EAD]/45 text-[#7F4A60] flex items-center justify-center transition-colors cursor-pointer shrink-0"
               >
                 <Gift className="w-3.5 h-3.5" />
               </button>

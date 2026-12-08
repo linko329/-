@@ -307,7 +307,7 @@ export function BotanicalStage({
 
           {/* 真 3D 实时花匣视口（背景主 3D 舞台已自动暂停，零卡顿 60fps！） */}
           <div
-            className="relative w-full h-[230px] sm:h-[330px] rounded-xl overflow-hidden border border-[#5C8A82]/22"
+            className="relative w-full h-[235px] min-[440px]:h-[275px] sm:h-[340px] rounded-xl overflow-hidden border border-[#5C8A82]/22"
             style={previewBackdropStyle}
           >
             <FoldStage3D
@@ -574,7 +574,7 @@ export function BotanicalStage({
           </div>
         </div>
 
-        <div className="grid grid-cols-2 gap-2 max-h-[380px] sm:max-h-[470px] overflow-y-auto pr-1">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-2 gap-2 max-h-[380px] sm:max-h-[470px] overflow-y-auto overscroll-contain pr-1">
           {filteredBotanicals.map((item) => {
             const countInBox = stemCountMap.get(item.id) || 0;
             return (

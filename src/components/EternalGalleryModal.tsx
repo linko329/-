@@ -429,7 +429,7 @@ export function EternalGalleryModal({
             exit={{ opacity: 0, scale: 0.97, y: 8 }}
             transition={{ type: 'spring', stiffness: 280, damping: 28 }}
             onClick={(e) => e.stopPropagation()}
-            className="relative w-full max-w-4xl max-h-[90vh] scrapbook-canvas-board rounded-2xl p-2 sm:p-3 overflow-visible my-auto flex flex-col"
+            className="relative w-full max-w-4xl max-h-[90dvh] scrapbook-canvas-board rounded-2xl p-2 sm:p-3 overflow-visible my-auto flex flex-col"
           >
             <RococoProp
               name="butterfly"
@@ -437,7 +437,7 @@ export function EternalGalleryModal({
               className="hidden sm:block absolute -top-5 right-14 w-14 z-30 rotate-12"
             />
 
-            <div className="monet-cotton-slip rounded-xl overflow-hidden flex flex-col max-h-[calc(90vh-20px)]">
+            <div className="monet-cotton-slip rounded-xl overflow-hidden flex flex-col max-h-[calc(90dvh-20px)]">
               <div className="lace-border-top shrink-0" />
 
               {/* 顶部展馆刊头 + 零碳环保实时计数 */}
@@ -514,7 +514,7 @@ export function EternalGalleryModal({
               </div>
 
               {/* 主内容滚动区 */}
-              <div className="flex-1 overflow-y-auto px-4 sm:px-6 py-4 space-y-4">
+              <div className="flex-1 overflow-y-auto overscroll-contain px-4 sm:px-6 py-4 space-y-4">
                 {tab === 'public' ? (
                   <>
                     {/* 顶部行动横幅：一键将当前 3D 花匣参展 */}
@@ -661,7 +661,7 @@ export function EternalGalleryModal({
                               />
                             </div>
 
-                            <div className="pointer-events-none absolute bottom-2 right-3 text-[10px] text-white/65 font-serif">
+                            <div className="pointer-events-none absolute bottom-2 right-3 px-2 py-0.5 rounded-full bg-[#102422]/75 text-[10px] text-white/90 font-serif">
                               拖拽可 360° 细赏 · 滚轮/双指缩放
                             </div>
                           </div>
@@ -950,7 +950,7 @@ export function EternalGalleryModal({
                           />
                         </div>
 
-                        <div className="pointer-events-none absolute bottom-2 right-3.5 text-[10px] text-white/65 font-serif">
+                        <div className="pointer-events-none absolute bottom-2 right-3 px-2 py-0.5 rounded-full bg-[#102422]/75 text-[10px] text-white/90 font-serif">
                           360° 自动缓转 · 按住可手动旋转/缩放细看
                         </div>
                       </div>

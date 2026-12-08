@@ -179,7 +179,7 @@ export function PayModal({
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          className="fixed inset-0 z-[90] flex items-center justify-center p-4 bg-[#1B3B3A]/60"
+          className="fixed inset-0 z-[90] flex items-center justify-center p-3 sm:p-4 bg-[#1B3B3A]/60 overflow-y-auto overscroll-contain"
           onClick={onClose}
         >
           <motion.div
@@ -188,13 +188,13 @@ export function PayModal({
             exit={{ opacity: 0, scale: 0.96, y: 8 }}
             transition={{ type: 'spring', stiffness: 280, damping: 28 }}
             onClick={(e) => e.stopPropagation()}
-            className="relative w-full max-w-lg coffret-drawer-shell rounded-2xl p-2.5 overflow-visible"
+            className="relative w-full max-w-lg max-h-[90dvh] coffret-drawer-shell rounded-2xl p-2 sm:p-2.5 overflow-visible my-auto flex flex-col"
           >
-            <RococoProp name="waxseal" soft className="w-12 h-12 absolute -top-5 -left-4 z-30" />
-            <RococoProp name="butterfly" soft className="w-14 absolute -top-5 right-10 z-30 rotate-12" />
+            <RococoProp name="waxseal" soft className="hidden sm:block w-12 h-12 absolute -top-5 -left-4 z-30" />
+            <RococoProp name="butterfly" soft className="hidden sm:block w-14 absolute -top-5 right-10 z-30 rotate-12" />
 
-            <div className="monet-cotton-slip rounded-xl overflow-hidden">
-              <div className="px-6 py-4 bg-[#F1F8F6]/90 border-b border-[#5C8A82]/18 flex items-center justify-between">
+            <div className="monet-cotton-slip rounded-xl overflow-hidden flex flex-col max-h-[calc(90dvh-20px)]">
+              <div className="px-4 sm:px-6 py-3.5 sm:py-4 bg-[#F1F8F6]/90 border-b border-[#5C8A82]/18 flex items-center justify-between shrink-0">
                 <div>
                   <h3 className="font-serif text-lg font-bold text-[#1D3A37]">
                     永恒花房 · 馆藏封存与全套交付
@@ -213,7 +213,7 @@ export function PayModal({
                 </button>
               </div>
 
-              <div className="p-5 sm:p-6 space-y-4">
+              <div className="p-4 sm:p-6 space-y-4 overflow-y-auto overscroll-contain">
                 {quotaBalance > 0 && !checkout && (
                   <div className="p-3.5 rounded-xl bg-[#E9F2EE] border border-[#6A9384]/30 flex items-center justify-between gap-3">
                     <div>
