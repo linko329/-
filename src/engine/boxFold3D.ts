@@ -332,6 +332,7 @@ export class PapierFlora3DController {
 
   private isDragging = false;
   private dragMode: 'orbit' | 'pan' = 'orbit';
+  private suppressContextMenuUntil = 0;
   private lastPointerX = 0;
   private lastPointerY = 0;
   private activePointers = new Map<number, { x: number; y: number }>();
@@ -533,6 +534,7 @@ export class PapierFlora3DController {
     const dom = this.renderer.domElement;
     dom.addEventListener('pointerdown', this.onPointerDown);
     dom.addEventListener('contextmenu', this.onContextMenu);
+    window.addEventListener('contextmenu', this.onWindowContextMenu, true);
     window.addEventListener('pointermove', this.onPointerMove);
     window.addEventListener('pointerup', this.onPointerUp);
     window.addEventListener('pointercancel', this.onPointerUp);
@@ -541,6 +543,16 @@ export class PapierFlora3DController {
 
   private onContextMenu = (e: MouseEvent) => {
     e.preventDefault();
+  };
+
+  private onWindowContextMenu = (e: MouseEvent) => {
+    if (
+      this.isDragging ||
+      performance.now() < this.suppressContextMenuUntil ||
+      this.container.contains(e.target as Node | null)
+    ) {
+      e.preventDefault();
+    }
   };
 
   private getPinchMetrics(): { dist: number; cx: number; cy: number } | null {
@@ -565,6 +577,15 @@ export class PapierFlora3DController {
   }
 
   private onPointerDown = (e: PointerEvent) => {
+    if (e.button === 1 || e.button === 2) {
+      e.preventDefault();
+      this.suppressContextMenuUntil = performance.now() + 600;
+    }
+    try {
+      this.renderer.domElement.setPointerCapture(e.pointerId);
+    } catch {
+      // 忽略部分浏览器不支持 capture
+    }
     this.activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     this.isDragging = true;
     if (this.activePointers.size >= 2) {
@@ -613,6 +634,7 @@ export class PapierFlora3DController {
     this.lastPointerY = e.clientY;
 
     if (this.dragMode === 'pan') {
+      this.suppressContextMenuUntil = performance.now() + 500;
       this.applyPanDelta(dx, dy);
       return;
     }
@@ -622,6 +644,16 @@ export class PapierFlora3DController {
 
   private onPointerUp = (e: PointerEvent) => {
     if (!this.activePointers.has(e.pointerId)) return;
+    if (this.dragMode === 'pan' || e.button === 2) {
+      this.suppressContextMenuUntil = performance.now() + 400;
+    }
+    try {
+      if (this.renderer.domElement.hasPointerCapture(e.pointerId)) {
+        this.renderer.domElement.releasePointerCapture(e.pointerId);
+      }
+    } catch {
+      // ignore
+    }
     this.activePointers.delete(e.pointerId);
     this.lastPinchDist = null;
     this.lastPinchCenter = null;
@@ -2579,6 +2611,7 @@ export class PapierFlora3DController {
     const dom = this.renderer.domElement;
     dom.removeEventListener('pointerdown', this.onPointerDown);
     dom.removeEventListener('contextmenu', this.onContextMenu);
+    window.removeEventListener('contextmenu', this.onWindowContextMenu, true);
     window.removeEventListener('pointermove', this.onPointerMove);
     window.removeEventListener('pointerup', this.onPointerUp);
     window.removeEventListener('pointercancel', this.onPointerUp);

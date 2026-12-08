@@ -1097,6 +1097,12 @@ export function App() {
   return (
     <div
       data-atmosphere={atmosphere}
+      onContextMenu={(e) => {
+        const tag = (e.target as HTMLElement | null)?.tagName;
+        if (tag !== 'INPUT' && tag !== 'TEXTAREA') {
+          e.preventDefault();
+        }
+      }}
       className="relative w-full max-w-full h-[100dvh] overflow-hidden select-none"
     >
       <OpeningCurtain
@@ -2291,7 +2297,7 @@ export function App() {
       >
         <span>左键旋转</span>
         <span className="opacity-45">·</span>
-        <span>右键拖拽上下平移</span>
+        <span>右键 / Shift+左键平移</span>
         <span className="opacity-45">·</span>
         <span>滚轮微距放大</span>
       </div>
