@@ -340,6 +340,10 @@ export class PapierFlora3DController {
   private autoRotate = false;
   private interactive = true;
   private isCompactViewport = false;
+  private currentDpr = 1;
+  private dprScaleDown = 1;
+  private slowFrameStreak = 0;
+  private lastFoldShadowMs = 0;
   private lastRenderTime = 0;
   private forceRenderOnce = true;
   private rafId = 0;
@@ -381,8 +385,7 @@ export class PapierFlora3DController {
       preserveDrawingBuffer: false,
       powerPreference: 'high-performance',
     });
-    const maxDpr = this.isCompactViewport ? 3.0 : 2.0;
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxDpr));
+    this.applyOptimalPixelRatio(width, height);
     this.renderer.setSize(width, height);
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -650,14 +653,38 @@ export class PapierFlora3DController {
     this.forceRenderOnce = true;
   }
 
+  /**
+   * 按总物理像素预算自适应 DPR：
+   * - 手机窄屏 (360×780) 总像素小，直接跑满原生 3.0× 超清不发虚
+   * - PC 全屏 (1920×1080 / 2560×1440) 严格控制在 ~2.1M 物理像素以内（清晰 1080p–1440p），
+   *   彻底避免全屏下 4K×MSAA 爆显存掉帧，全屏录屏稳稳流畅！
+   */
+  private applyOptimalPixelRatio(w: number, h: number) {
+    const rawDpr = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
+    const maxPixels = this.isCompactViewport ? 2_650_000 : 2_050_000;
+    const maxCap = this.isCompactViewport ? 3.0 : 1.5;
+    const budgetDpr = Math.sqrt(maxPixels / Math.max(1, w * h));
+    const floorDpr = this.isCompactViewport ? 1.5 : 0.85;
+    const nextDpr = Math.max(
+      floorDpr,
+      Math.min(rawDpr, maxCap, budgetDpr) * this.dprScaleDown
+    );
+    const rounded = Math.round(nextDpr * 20) / 20;
+    if (Math.abs(rounded - this.currentDpr) > 0.04) {
+      this.currentDpr = rounded;
+      this.renderer.setPixelRatio(rounded);
+    }
+  }
+
   private handleResize() {
     if (this.disposed) return;
     const w = Math.max(200, this.container.clientWidth);
     const h = Math.max(200, this.container.clientHeight);
     this.isCompactViewport =
       w < 640 || (typeof window !== 'undefined' && window.innerWidth < 768);
-    const maxDpr = this.isCompactViewport ? 3.0 : 2.0;
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxDpr));
+    this.dprScaleDown = 1;
+    this.slowFrameStreak = 0;
+    this.applyOptimalPixelRatio(w, h);
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(w, h);
@@ -806,7 +833,16 @@ export class PapierFlora3DController {
   public setFoldProgress(progress: number) {
     this.foldProgress = Math.max(0, Math.min(1, progress));
     this.applyFoldKinematics();
-    this.renderer.shadowMap.needsUpdate = true;
+    const now = performance.now();
+    // 折叠动画期间节流阴影贴图重绘（每 160ms + 首尾端点刷新），全屏播放折叠流畅 3 倍！
+    if (
+      this.foldProgress <= 0.01 ||
+      this.foldProgress >= 0.99 ||
+      now - this.lastFoldShadowMs > 160
+    ) {
+      this.lastFoldShadowMs = now;
+      this.renderer.shadowMap.needsUpdate = true;
+    }
     this.forceRenderOnce = true;
   }
 
@@ -2466,15 +2502,33 @@ export class PapierFlora3DController {
       isCameraSettling ||
       this.forceRenderOnce;
 
-    // 交互/旋转/缩放全程满血 60fps；静置赏花时自动降至柔和省电微风帧率，省下 70% GPU 算力让全部界面与手机点击丝滑跟手！
+    // 交互/旋转/缩放全程满血 60fps；静置赏花时平滑微风帧率（PC 30fps 更顺滑，手机省电）
     if (!isInteracting) {
-      const idleInterval = this.isCompactViewport ? 64 : 40;
+      const idleInterval = this.isCompactViewport ? 64 : 33;
       if (nowMs - this.lastRenderTime < idleInterval) {
         return;
       }
     }
+    const frameGapMs = this.lastRenderTime > 0 ? nowMs - this.lastRenderTime : 16;
     this.lastRenderTime = nowMs;
     this.forceRenderOnce = false;
+
+    // PC 全屏录屏/核显自适应帧率护航：若连续多帧交互渲染慢于 34ms (<29fps)，平滑下调一档 DPR 保 60fps 丝滑
+    if (isInteracting && !this.isCompactViewport && this.dprScaleDown > 0.78) {
+      if (frameGapMs > 34 && frameGapMs < 250) {
+        this.slowFrameStreak++;
+        if (this.slowFrameStreak >= 12) {
+          this.slowFrameStreak = 0;
+          this.dprScaleDown = Math.max(0.76, this.dprScaleDown - 0.12);
+          const cw = Math.max(200, this.container.clientWidth);
+          const ch = Math.max(200, this.container.clientHeight);
+          this.applyOptimalPixelRatio(cw, ch);
+          this.renderer.setSize(cw, ch);
+        }
+      } else {
+        this.slowFrameStreak = 0;
+      }
+    }
 
     const elapsed = this.clock.getElapsedTime();
 

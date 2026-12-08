@@ -1105,8 +1105,8 @@ export function App() {
         onOpened={handleCurtainOpened}
       />
 
-      {/* 0. 全屏印象派四时氛围背景（莫奈睡莲晨雾/落日/暮夜 + 巴黎圣诞冬夜炉火油画光晕） */}
-      <div className="fixed inset-0 z-0 overflow-hidden" aria-hidden="true">
+      {/* 0. 全屏印象派四时氛围背景（零重复铺砖滤镜与零混合模式，全屏录屏 GPU 合成极轻） */}
+      <div className="fixed inset-0 z-0 overflow-hidden contain-strict" aria-hidden="true">
         {ATMOSPHERE_META.filter((m) => m.id !== 'christmas').map((item) => (
           <img
             key={item.id}
@@ -1114,7 +1114,7 @@ export function App() {
             alt=""
             loading={atmosphere === item.id ? 'eager' : 'lazy'}
             decoding="async"
-            className={`absolute inset-0 w-full h-full object-cover transition-opacity duration-700 ease-out scale-[1.02] ${
+            className={`absolute inset-0 w-full h-full object-cover transition-opacity duration-700 ease-out ${
               atmosphere === item.id ? 'opacity-100' : 'opacity-0'
             }`}
           />
@@ -1134,7 +1134,7 @@ export function App() {
             alt=""
             loading={atmosphere === 'christmas' ? 'eager' : 'lazy'}
             decoding="async"
-            className="absolute inset-0 w-full h-full object-cover opacity-26 mix-blend-soft-light scale-[1.03]"
+            className="absolute inset-0 w-full h-full object-cover opacity-22"
           />
           {/* 柔和烛火金光散景圆晕（营造巴黎冬夜花店橱窗暖意） */}
           <div
@@ -1155,8 +1155,6 @@ export function App() {
           className="absolute inset-0 pointer-events-none transition-all duration-700"
           style={{ background: 'var(--monet-halo)' }}
         />
-        {/* 极细微亚麻画布肌理 */}
-        <div className="absolute inset-0 monet-linen-grain opacity-[0.03] pointer-events-none" />
       </div>
 
       {/* 1. 莫奈飘浮水彩花瓣层 */}
@@ -1200,14 +1198,13 @@ export function App() {
         className="hidden xl:block fixed right-5 bottom-20 w-28 z-[15] opacity-90 rotate-6"
       />
 
-      {/* 3. 最左侧复古洛可可银蓝徽章竖栏（桌面端，精准复刻视频二左侧细长古董图标条） */}
+      {/* 3. 最左侧复古洛可可银蓝徽章竖栏（移除全高实时 backdropFilter blur(16px)，彻底消除 PC 全屏 WebGL 每帧回读掉帧！） */}
       <aside
         aria-label="工坊功能竖栏"
         className="hidden md:flex fixed left-3 top-4 bottom-4 z-40 w-[52px] flex-col items-center justify-between py-3 rounded-full border transition-colors duration-500"
         style={{
           backgroundColor: 'var(--monet-rail-bg)',
           borderColor: 'var(--monet-border-strong)',
-          backdropFilter: 'blur(16px)',
           boxShadow: '0 14px 36px -14px var(--monet-shadow)',
         }}
       >

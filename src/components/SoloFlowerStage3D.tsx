@@ -53,7 +53,11 @@ export function SoloFlowerCanvas({
       preserveDrawingBuffer: false,
       powerPreference: 'high-performance',
     });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isCompact ? 3.0 : 2.0));
+    const maxPixels = isCompact ? 2_200_000 : 1_800_000;
+    const budgetDpr = Math.sqrt(maxPixels / Math.max(1, width * height));
+    renderer.setPixelRatio(
+      Math.max(1, Math.min(window.devicePixelRatio || 1, isCompact ? 3.0 : 1.5, budgetDpr))
+    );
     renderer.setSize(width, height);
     renderer.shadowMap.enabled = false;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;

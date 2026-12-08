@@ -23,7 +23,7 @@
   --monet-paper-solid: #fafaf6;
   --monet-drawer-outer: rgba(133, 174, 165, 0.86);
   --monet-drawer-inner: rgba(247, 251, 249, 0.9);
-  --monet-rail-bg: rgba(246, 251, 249, 0.78);
+  --monet-rail-bg: rgba(248, 252, 250, 0.93);
   --monet-border: rgba(68, 118, 109, 0.24);
   --monet-border-strong: rgba(54, 102, 94, 0.42);
   --monet-shadow: rgba(30, 68, 64, 0.16);
@@ -59,7 +59,7 @@
   --monet-paper-solid: #fcf9f2;
   --monet-drawer-outer: rgba(154, 174, 158, 0.85);
   --monet-drawer-inner: rgba(252, 249, 243, 0.91);
-  --monet-rail-bg: rgba(252, 249, 242, 0.78);
+  --monet-rail-bg: rgba(252, 249, 242, 0.93);
   --monet-border: rgba(94, 118, 108, 0.26);
   --monet-border-strong: rgba(74, 98, 89, 0.44);
   --monet-shadow: rgba(58, 52, 68, 0.18);
@@ -94,7 +94,7 @@
   --monet-paper-solid: #f7fbf9;
   --monet-drawer-outer: rgba(54, 104, 102, 0.86);
   --monet-drawer-inner: rgba(245, 250, 248, 0.93);
-  --monet-rail-bg: rgba(26, 62, 66, 0.76);
+  --monet-rail-bg: rgba(26, 62, 66, 0.92);
   --monet-border: rgba(132, 188, 178, 0.34);
   --monet-border-strong: rgba(164, 212, 204, 0.5);
   --monet-shadow: rgba(14, 42, 46, 0.36);
@@ -130,7 +130,7 @@
   --monet-paper-solid: #fcf8f1;
   --monet-drawer-outer: rgba(114, 42, 58, 0.88);
   --monet-drawer-inner: rgba(252, 248, 241, 0.94);
-  --monet-rail-bg: rgba(34, 52, 44, 0.78);
+  --monet-rail-bg: rgba(34, 52, 44, 0.92);
   --monet-border: rgba(224, 188, 122, 0.34);
   --monet-border-strong: rgba(232, 198, 134, 0.52);
   --monet-shadow: rgba(34, 18, 22, 0.38);
