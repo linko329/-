@@ -187,9 +187,20 @@ function serveStaticFile(req, res, pathname) {
   const acceptEncoding = String(req.headers['accept-encoding'] || '');
   const useGzip = compressible && /\bgzip\b/i.test(acceptEncoding);
 
+  const isHashedOrImmutable =
+    pathname.startsWith('/assets/') ||
+    pathname.startsWith('/models/') ||
+    pathname.startsWith('/audio/');
+  const cacheControl =
+    ext === '.html'
+      ? 'no-cache'
+      : isHashedOrImmutable
+      ? 'public, max-age=31536000, immutable'
+      : 'public, max-age=3600';
+
   const headers = {
     'Content-Type': mime,
-    'Cache-Control': ext === '.html' ? 'no-cache' : 'public, max-age=31536000, immutable',
+    'Cache-Control': cacheControl,
     Vary: 'Accept-Encoding',
   };
   if (useGzip) {
