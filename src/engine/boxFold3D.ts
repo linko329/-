@@ -340,6 +340,7 @@ export class PapierFlora3DController {
   private autoRotate = false;
   private interactive = true;
   private isCompactViewport = false;
+  private isSoftwareRenderer = false;
   private currentDpr = 1;
   private dprScaleDown = 1;
   private slowFrameStreak = 0;
@@ -385,9 +386,18 @@ export class PapierFlora3DController {
       preserveDrawingBuffer: false,
       powerPreference: 'high-performance',
     });
+    // 自动识别浏览器是否回退到 CPU 软件 WebGL（SwiftShader / Microsoft Basic Render Driver）
+    try {
+      const gl = this.renderer.getContext();
+      const dbg = gl.getExtension('WEBGL_debug_renderer_info');
+      const gpuName = dbg ? String(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) || '') : '';
+      this.isSoftwareRenderer = /swiftshader|llvmpipe|software|basic render/i.test(gpuName);
+    } catch {
+      this.isSoftwareRenderer = false;
+    }
     this.applyOptimalPixelRatio(width, height);
     this.renderer.setSize(width, height);
-    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.enabled = !this.isSoftwareRenderer;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     // 静态阴影贴图按需刷新：避免每帧重复光栅化 17 枝高模花束，GPU 提速约 2 倍！
     this.renderer.shadowMap.autoUpdate = false;
@@ -698,10 +708,14 @@ export class PapierFlora3DController {
    */
   private applyOptimalPixelRatio(w: number, h: number) {
     const rawDpr = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
-    const maxPixels = this.isCompactViewport ? 2_650_000 : 2_050_000;
-    const maxCap = this.isCompactViewport ? 3.0 : 1.5;
+    const maxPixels = this.isSoftwareRenderer
+      ? 880_000
+      : this.isCompactViewport
+      ? 2_650_000
+      : 1_680_000;
+    const maxCap = this.isSoftwareRenderer ? 1.0 : this.isCompactViewport ? 3.0 : 1.35;
     const budgetDpr = Math.sqrt(maxPixels / Math.max(1, w * h));
-    const floorDpr = this.isCompactViewport ? 1.5 : 0.85;
+    const floorDpr = this.isSoftwareRenderer ? 0.65 : this.isCompactViewport ? 1.5 : 0.78;
     const nextDpr = Math.max(
       floorDpr,
       Math.min(rawDpr, maxCap, budgetDpr) * this.dprScaleDown
@@ -2547,13 +2561,13 @@ export class PapierFlora3DController {
     this.lastRenderTime = nowMs;
     this.forceRenderOnce = false;
 
-    // PC 全屏录屏/核显自适应帧率护航：若连续多帧交互渲染慢于 34ms (<29fps)，平滑下调一档 DPR 保 60fps 丝滑
-    if (isInteracting && !this.isCompactViewport && this.dprScaleDown > 0.78) {
-      if (frameGapMs > 34 && frameGapMs < 250) {
+    // PC 全屏录屏/核显自适应帧率护航：若连续多帧交互渲染慢于 30ms (<33fps)，快速平滑下调一档 DPR 保丝滑
+    if (isInteracting && !this.isCompactViewport && this.dprScaleDown > 0.68) {
+      if (frameGapMs > 30 && frameGapMs < 250) {
         this.slowFrameStreak++;
-        if (this.slowFrameStreak >= 12) {
+        if (this.slowFrameStreak >= 6) {
           this.slowFrameStreak = 0;
-          this.dprScaleDown = Math.max(0.76, this.dprScaleDown - 0.12);
+          this.dprScaleDown = Math.max(0.68, this.dprScaleDown - 0.14);
           const cw = Math.max(200, this.container.clientWidth);
           const ch = Math.max(200, this.container.clientHeight);
           this.applyOptimalPixelRatio(cw, ch);

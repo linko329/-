@@ -308,7 +308,6 @@
   pointer-events: none;
   user-select: none;
   backface-visibility: hidden;
-  filter: drop-shadow(0 5px 9px rgba(26, 62, 58, 0.16));
 }
 
 /* 睡莲青碧与珍珠滑块 */

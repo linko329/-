@@ -184,10 +184,10 @@ export function MonetPetalsLayer({ atmosphere }: { atmosphere: AtmosphereMode })
       aria-hidden="true"
     >
       {isChristmas
-        ? CHRISTMAS_SNOW_SPECS.slice(0, 16).map((p, idx) => (
+        ? CHRISTMAS_SNOW_SPECS.slice(0, 12).map((p, idx) => (
             <span
               key={`snow-${idx}`}
-              className={`monet-petal absolute -top-6 ${idx >= 10 ? 'hidden sm:block' : 'block'}`}
+              className={`monet-petal absolute -top-6 ${idx >= 8 ? 'hidden sm:block' : 'block'}`}
               style={
                 {
                   left: p.left,
@@ -232,7 +232,7 @@ export function MonetPetalsLayer({ atmosphere }: { atmosphere: AtmosphereMode })
               </svg>
             </span>
           ))
-        : PETAL_SPECS.map((p, idx) => (
+        : PETAL_SPECS.slice(0, 8).map((p, idx) => (
             <span
               key={`petal-${idx}`}
               className="monet-petal absolute -top-6 block"
