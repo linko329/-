@@ -94,6 +94,7 @@ export function BotanicalStage({
   const [arrangeStyleIdx, setArrangeStyleIdx] = useState<number>(0);
   const [editingBotanicalId, setEditingBotanicalId] = useState<string | null>(null);
   const [editingStemUid, setEditingStemUid] = useState<string | null>(null);
+  const [lastTouchedStemUid, setLastTouchedStemUid] = useState<string | null>(null);
   const preview3DRef = useRef<FoldStage3DHandle | null>(null);
   const stemsRef = useRef<FlowerStemPlacement[]>(stems);
   const sliderUndoArmedRef = useRef<boolean>(false);
@@ -126,11 +127,11 @@ export function BotanicalStage({
     }
   }, [pureBloomMode]);
 
-  // 连点 + / - 增减花枝时合并 85ms 内的连续变更，计数器 0ms 响应而 3D 花束仅平滑重建一次！
+  // 连点 + / - 增减花枝时合并 35ms 内的连续变更，既跟手秒动又避免卡顿！
   useEffect(() => {
     const timer = window.setTimeout(() => {
       setPreviewStems(stems);
-    }, 85);
+    }, 35);
     return () => window.clearTimeout(timer);
   }, [stems]);
 
@@ -306,9 +307,43 @@ export function BotanicalStage({
     };
     const next = [...current, newStem];
     commitStems(next, true);
+    setLastTouchedStemUid(newStem.uid);
     if (editingBotanicalId === botanicalId) {
       setEditingStemUid(newStem.uid);
     }
+  };
+
+  /** 点击「自动错开 / 左侧 / 居中 / 右侧 / 前排 / 后排」：设为新花落位，若刚插过花或正选中某枝花则立刻现场挪过去！ */
+  const handleSelectPlacementZone = (zone: PlacementZone, zLabel: string) => {
+    setPlacementZone(zone);
+    if (zone === 'auto') {
+      onNotify?.('已恢复「自动错开」：新插相同花材会自动分散到不同侧');
+      return;
+    }
+
+    const targetUid = editingStemUid || lastTouchedStemUid;
+    const targetStem = targetUid
+      ? stemsRef.current.find((s) => s.uid === targetUid)
+      : null;
+
+    if (targetStem) {
+      const patch: Partial<Pick<FlowerStemPlacement, 'x' | 'y' | 'layer'>> =
+        zone === 'left'
+          ? { x: -0.68 }
+          : zone === 'right'
+          ? { x: 0.68 }
+          : zone === 'center'
+          ? { x: 0 }
+          : zone === 'front'
+          ? { layer: 2, y: Math.min(targetStem.y, 0.46) }
+          : { layer: 0, y: Math.max(targetStem.y, 0.84) };
+      updateStemPosition(targetStem.uid, patch, true);
+      const name = BOTANICAL_MAP[targetStem.botanicalId]?.name || '当前花枝';
+      onNotify?.(`已将《${name}》移至「${zLabel}」，接下来新插的花也会落在${zLabel}`);
+      return;
+    }
+
+    onNotify?.(`已选「${zLabel}」落位：点下方任意花材将直接插在${zLabel}（点左下角花名📍可挪已有的花）`);
   };
 
   const removeOneBotanical = (botanicalId: string) => {
@@ -723,6 +758,7 @@ export function BotanicalStage({
                               setEditingBotanicalId(g.botanicalId);
                               const first = stems.find((s) => s.botanicalId === g.botanicalId);
                               setEditingStemUid(first?.uid || null);
+                              if (first) setLastTouchedStemUid(first.uid);
                             }
                           }}
                           title={`调整《${g.meta.name}》在花盒中的位置`}
@@ -849,7 +885,10 @@ export function BotanicalStage({
                             <button
                               key={st.uid}
                               type="button"
-                              onClick={() => setEditingStemUid(st.uid)}
+                              onClick={() => {
+                                setEditingStemUid(st.uid);
+                                setLastTouchedStemUid(st.uid);
+                              }}
                               className={`px-2 py-0.5 rounded-full text-[10.5px] font-serif border cursor-pointer transition-colors ${
                                 activeStem.uid === st.uid
                                   ? 'bg-[#356D65] text-white border-[#356D65]'
@@ -1127,36 +1166,51 @@ export function BotanicalStage({
           </div>
         </div>
 
-        {/* 新插花枝落位选择条（默认「自动错开」保证同类花远离不扎堆，也可手动指定左/中/右/前/后） */}
-        <div className="flex flex-wrap items-center gap-1 mb-3 px-2.5 py-1.5 rounded-xl bg-[#F2F9F6] border border-[#5C8A82]/18 text-[10.5px]">
-          <span className="inline-flex items-center gap-1 font-serif font-semibold text-[#3B6660] mr-0.5 shrink-0">
-            <MapPin className="w-3 h-3 text-[#447C73]" />
-            新花落位
-          </span>
-          {(
-            [
-              ['auto', '自动错开'],
-              ['left', '左侧'],
-              ['center', '居中'],
-              ['right', '右侧'],
-              ['front', '前排'],
-              ['back', '后排'],
-            ] as const
-          ).map(([zKey, zLabel]) => (
-            <button
-              key={zKey}
-              type="button"
-              onClick={() => setPlacementZone(zKey)}
-              className={`px-2 py-0.5 rounded-full font-serif transition-colors cursor-pointer whitespace-nowrap ${
-                placementZone === zKey
-                  ? 'bg-[#356D65] text-white font-medium shadow-2xs'
-                  : 'bg-white text-[#3B6660] border border-[#5C8A82]/20 hover:bg-[#E4F3EE]'
-              }`}
-            >
-              {zLabel}
-            </button>
-          ))}
-        </div>
+        {/* 落位选择条（既控制接下来新插花的方向，也会立刻把刚插/选中的花实时移过去！） */}
+        {(() => {
+          const activeTargetUid = editingStemUid || lastTouchedStemUid;
+          const activeTargetStem = activeTargetUid
+            ? stems.find((s) => s.uid === activeTargetUid)
+            : null;
+          const activeTargetName = activeTargetStem
+            ? BOTANICAL_MAP[activeTargetStem.botanicalId]?.name
+            : null;
+          return (
+            <div className="mb-3 px-2.5 py-2 rounded-xl bg-[#F2F9F6] border border-[#5C8A82]/22 space-y-1.5 text-[10.5px]">
+              <div className="flex flex-wrap items-center justify-between gap-1">
+                <span className="inline-flex items-center gap-1 font-serif font-semibold text-[#2A5851]">
+                  <MapPin className="w-3 h-3 text-[#356D65]" />
+                  {activeTargetName ? `调位 / 新花落位（当前：${activeTargetName}）` : '新花落位（先选位置再点下方花材）'}
+                </span>
+              </div>
+              <div className="flex flex-wrap items-center gap-1">
+                {(
+                  [
+                    ['auto', '自动错开'],
+                    ['left', '左侧'],
+                    ['center', '居中'],
+                    ['right', '右侧'],
+                    ['front', '前排'],
+                    ['back', '后排'],
+                  ] as const
+                ).map(([zKey, zLabel]) => (
+                  <button
+                    key={zKey}
+                    type="button"
+                    onClick={() => handleSelectPlacementZone(zKey, zLabel)}
+                    className={`px-2.5 py-0.5 rounded-full font-serif transition-colors cursor-pointer whitespace-nowrap ${
+                      placementZone === zKey
+                        ? 'bg-[#356D65] text-white font-medium shadow-2xs'
+                        : 'bg-white text-[#3B6660] border border-[#5C8A82]/22 hover:bg-[#E4F3EE]'
+                    }`}
+                  >
+                    {zLabel}
+                  </button>
+                ))}
+              </div>
+            </div>
+          );
+        })()}
 
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-2 gap-2 max-h-[380px] sm:max-h-[470px] overflow-y-auto overscroll-contain pr-1">
           {filteredBotanicals.map((item) => {

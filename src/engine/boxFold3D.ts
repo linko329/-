@@ -1748,32 +1748,32 @@ export class PapierFlora3DController {
       const stemGroup = new THREE.Group();
       stemGroup.add(flower3D);
 
-      // 初始螺旋插花落点（随后交由盒口物理约束 + 花头防打架求解器精调）
+      // 初始螺旋插花落点（增强左右与前后行程，让用户点「左侧/居中/右侧/前排/后排」肉眼立即可见！）
       let spiralWaistX = isBouquetNuage
-        ? st.x * 0.08 * wrapScaleX
+        ? st.x * 0.16 * wrapScaleX
         : isRoundHatbox
-        ? st.x * 0.22 * hatScale
+        ? st.x * 0.30 * hatScale
         : isFloralBag
-        ? st.x * 0.42 * bagScaleX
-        : st.x * 0.10 * cardScaleX;
+        ? st.x * 0.44 * bagScaleX
+        : st.x * 0.20 * cardScaleX;
       let layerZ = isBouquetNuage
-        ? (st.layer - 1) * 0.045 * wrapScaleZ - 0.04 * wrapScaleZ
+        ? (st.layer - 1) * 0.085 * wrapScaleZ - 0.03 * wrapScaleZ
         : isRoundHatbox
-        ? (st.layer - 1) * 0.115 * hatScale - 0.025 * hatScale
+        ? (st.layer - 1) * 0.155 * hatScale - 0.02 * hatScale
         : isFloralBag
-        ? (st.layer - 1) * 0.085 * bagScaleZ - 0.015 * bagScaleZ
-        : zOffsetBase + (st.layer - 1) * 0.042 * cardScaleZ - 0.012 * cardScaleZ;
+        ? (st.layer - 1) * 0.11 * bagScaleZ - 0.015 * bagScaleZ
+        : zOffsetBase + (st.layer - 1) * 0.068 * cardScaleZ - 0.012 * cardScaleZ;
 
       const isShortPick =
         st.botanicalId === 'gilded_pinecone' ||
         isShowcaseCharm;
 
       let rotZ = isRoundHatbox
-        ? -(st.angleDeg * Math.PI) / 180 * 0.64 - st.x * 0.14
+        ? -(st.angleDeg * Math.PI) / 180 * 0.72 - st.x * 0.22
         : isPopupCard
-        ? -(st.angleDeg * Math.PI) / 180 * 0.56 - st.x * 0.08
-        : -(st.angleDeg * Math.PI) / 180 * 0.72 - st.x * (isBouquetNuage ? 0.10 : 0.10);
-      const maxInitialRotZ = role === 'focal' || role === 'mass' ? 0.42 : 0.50;
+        ? -(st.angleDeg * Math.PI) / 180 * 0.64 - st.x * 0.16
+        : -(st.angleDeg * Math.PI) / 180 * 0.78 - st.x * 0.20;
+      const maxInitialRotZ = role === 'focal' || role === 'mass' ? 0.50 : 0.56;
       rotZ = Math.max(-maxInitialRotZ, Math.min(maxInitialRotZ, rotZ));
 
       // 主花与团块花略向前倾迎人（让镜头直视芍药/大丽花/康乃馨/玫瑰饱满绒瓣花面，绝不仰视花托底面！）
@@ -1815,11 +1815,15 @@ export class PapierFlora3DController {
         ? vesselRimY + measured.actualHeadR * 0.22 + yNorm * domeSpanY * 0.72
         : vesselRimY + 0.12 + yNorm * domeSpanY * 0.86;
 
-      // 高定配饰专属前台 C 位定位：火漆花语小挂牌立于前右醒目位、丝绒大蝴蝶结立于前左醒目位，面向镜头绝不被主花遮埋！
+      // 高定配饰专属前台 C 位定位：尊重用户手动「左/中/右」方位调整，同时保证面向镜头绝不被主花遮埋！
       if (isShowcaseCharm) {
         const orderIdx = isWaxCharm ? waxCharmIdx++ : bowCharmIdx++;
-        // 火漆挂牌默认前右 (+1)，丝绒蝴蝶结默认前左 (-1)，同款多支时左右错开
-        const side = (isWaxCharm ? 1 : -1) * (orderIdx % 2 === 0 ? 1 : -1);
+        const isCentered = Math.abs(st.x) < 0.08;
+        const side = isCentered
+          ? 0
+          : Math.abs(st.x) >= 0.08
+          ? Math.sign(st.x)
+          : (isWaxCharm ? 1 : -1) * (orderIdx % 2 === 0 ? 1 : -1);
         const tierBump = Math.floor(orderIdx / 2) * 0.14;
 
         if (isRoundHatbox) {
@@ -1854,8 +1858,8 @@ export class PapierFlora3DController {
           desiredHeadY = vesselRimY + (isWaxCharm ? 0.38 : 0.24) * cardScaleY + tierBump;
         }
       } else if (isGoldenWheat) {
-        // 丰收金麦穗：舒展外扬于花束上后方左右两翼，形成醒目的法式金色丰收冠冕，点一下立刻看得见！
-        const wSide = wheatIdx % 2 === 0 ? 1 : -1;
+        // 丰收金麦穗：尊重用户手动左/中/右方位，默认舒展外扬于花束上后方左右两翼
+        const wSide = Math.abs(st.x) < 0.08 ? 0 : Math.sign(st.x) || (wheatIdx % 2 === 0 ? 1 : -1);
         const wSpread = 0.28 + Math.min(2, Math.floor(wheatIdx / 2)) * 0.10;
         wheatIdx++;
         spiralWaistX = wSide * wSpread * (isRoundHatbox ? hatScale : isFloralBag ? bagScaleX : 1);
