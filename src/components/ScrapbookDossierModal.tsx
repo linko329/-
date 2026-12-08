@@ -80,7 +80,7 @@ export function ScrapbookDossierModal({
           exit={{ opacity: 0 }}
           transition={{ duration: 0.25 }}
           onClick={onClose}
-          className="fixed inset-0 z-[75] flex items-center justify-center p-3 sm:p-6 bg-[#1B3B3A]/48 backdrop-blur-sm overflow-y-auto"
+          className="fixed inset-0 z-[75] flex items-center justify-center p-3 sm:p-6 bg-[#1B3B3A]/62 overflow-y-auto"
         >
           {/* 视频二同款：雾蓝水彩洛可可拼贴手账画板 */}
           <motion.div

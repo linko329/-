@@ -1,5 +1,18 @@
-import { useCallback, useEffect, useState } from 'react';
-import { CheckCircle2, Clock, Loader2, RefreshCw, Ruler, ShieldAlert, Sparkles } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  Check,
+  CheckCircle2,
+  Clock,
+  Copy,
+  Gift,
+  Image as ImageIcon,
+  Loader2,
+  Mail,
+  RefreshCw,
+  Ruler,
+  ShieldAlert,
+  Sparkles,
+} from 'lucide-react';
 import type { AtmosphereMode, BoxConfig, FlowerStemPlacement } from '../types';
 import { verifyPayReturn } from '../lib/api';
 import { MonetPostcardStudio } from './MonetPostcardStudio';
@@ -12,8 +25,11 @@ interface PayReturnOverlayProps {
   pureBloomMode?: boolean;
   atmosphere?: AtmosphereMode;
   capture3D: () => string | null;
+  copiedGiftLink?: boolean;
   onUpdateBox: (patch: Partial<BoxConfig>) => void;
   onOpenDossier: (tab?: 'dieline' | 'recipe' | 'gift') => void;
+  onOpenUnboxCeremony: () => void;
+  onCopyGiftLink: () => void;
   onNotify: (msg: string) => void;
   onPaymentVerified: (data: {
     quotaBalance: number;
@@ -47,14 +63,22 @@ export function PayReturnOverlay({
   pureBloomMode = false,
   atmosphere = 'morning',
   capture3D,
+  copiedGiftLink = false,
   onUpdateBox,
   onOpenDossier,
+  onOpenUnboxCeremony,
+  onCopyGiftLink,
   onNotify,
   onPaymentVerified,
   onBackToStudio,
 }: PayReturnOverlayProps) {
   const [view, setView] = useState<ReturnVerifyView>({ kind: 'loading' });
   const [retrying, setRetrying] = useState(false);
+  const [rewardTab, setRewardTab] = useState<'envelope' | 'postcard'>('envelope');
+
+  // 使用 ref 锁定回调，彻底防止父组件状态更新导致 runVerify 死循环与明信片反复重绘！
+  const onPaymentVerifiedRef = useRef(onPaymentVerified);
+  onPaymentVerifiedRef.current = onPaymentVerified;
 
   const runVerify = useCallback(async () => {
     setRetrying(true);
@@ -71,7 +95,7 @@ export function PayReturnOverlay({
       }
 
       if (res.state === 'PAID' && res.order) {
-        onPaymentVerified({
+        onPaymentVerifiedRef.current({
           quotaBalance: res.quotaBalance ?? 0,
           designId: res.designId ?? null,
           unlocked: Boolean(res.unlocked),
@@ -116,7 +140,7 @@ export function PayReturnOverlay({
     } finally {
       setRetrying(false);
     }
-  }, [onPaymentVerified, userId]);
+  }, [userId]);
 
   useEffect(() => {
     runVerify();
@@ -126,7 +150,7 @@ export function PayReturnOverlay({
     <div
       role="dialog"
       aria-label="支付宝支付结果核验"
-      className="fixed inset-0 z-[95] flex items-center justify-center p-4 bg-[#1B3B3A]/56 backdrop-blur-md"
+      className="fixed inset-0 z-[95] flex items-center justify-center p-4 bg-[#1B3B3A]/68"
     >
       <div className={`relative w-full ${view.kind === 'paid' ? 'max-w-xl' : 'max-w-md'} coffret-drawer-shell rounded-2xl p-2.5 overflow-visible max-h-[92vh] flex flex-col`}>
         <RococoProp name="waxseal" soft className="w-12 h-12 absolute -top-5 -left-4 z-30" />
@@ -197,30 +221,111 @@ export function PayReturnOverlay({
                   )}
                 </div>
 
-                {/* 解锁即赠：高清莫奈纪念明信片即时定制与保存 */}
-                <div className="rounded-xl bg-[#F7FBF9] border border-[#5C8A82]/26 p-3.5 space-y-2.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="font-serif text-sm font-bold text-[#1D3A37] flex items-center gap-1.5">
-                      <Sparkles className="w-4 h-4 text-[#C9788D]" />
-                      <span>立即生成高清莫奈纪念明信片</span>
-                    </div>
-                    <span className="text-[10px] font-serif text-[#4E7A6B] bg-[#E8F5EF] px-2 py-0.5 rounded-full">
-                      已随单解锁
-                    </span>
-                  </div>
-                  <MonetPostcardStudio
-                    box={box}
-                    stems={stems}
-                    pureBloomMode={pureBloomMode}
-                    atmosphere={atmosphere}
-                    capture3D={capture3D}
-                    unlocked
-                    editable
-                    compact
-                    onUpdateBox={onUpdateBox}
-                    onNotify={onNotify}
-                  />
+                {/* 解锁交付切换条：默认零延迟优先呈现「立体火漆信封赠礼」，也可一键切到「双面高清明信片」 */}
+                <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-[#EBF4F1] border border-[#5C8A82]/25">
+                  <button
+                    type="button"
+                    onClick={() => setRewardTab('envelope')}
+                    className={`py-2 px-3 rounded-lg text-xs font-serif font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
+                      rewardTab === 'envelope'
+                        ? 'bg-[#B95D76] text-white shadow-2xs'
+                        : 'text-[#2D5953] hover:bg-white/70'
+                    }`}
+                  >
+                    <Mail className="w-3.5 h-3.5 shrink-0" />
+                    <span>立体火漆信封赠礼</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setRewardTab('postcard')}
+                    className={`py-2 px-3 rounded-lg text-xs font-serif font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
+                      rewardTab === 'postcard'
+                        ? 'bg-[#356D65] text-white shadow-2xs'
+                        : 'text-[#2D5953] hover:bg-white/70'
+                    }`}
+                  >
+                    <ImageIcon className="w-3.5 h-3.5 shrink-0" />
+                    <span>双面高清明信片</span>
+                  </button>
                 </div>
+
+                {rewardTab === 'envelope' ? (
+                  <div className="rounded-xl bg-gradient-to-br from-[#FDF7F8] via-[#FAF8F4] to-[#F1F8F6] border border-[#D49FAE]/40 p-4 space-y-3">
+                    <div className="flex items-start gap-3">
+                      <div className="w-10 h-10 rounded-xl bg-[#B95D76]/14 border border-[#B95D76]/28 flex items-center justify-center shrink-0">
+                        <Gift className="w-5 h-5 text-[#A54460]" />
+                      </div>
+                      <div className="space-y-1 min-w-0">
+                        <div className="font-serif text-sm font-bold text-[#1D3A37]">
+                          永恒火漆已封缄 · 立即装入立体信封送给 TA
+                        </div>
+                        <p className="text-xs text-[#4D6E68] leading-relaxed">
+                          进入立体火漆拆封仪式，可手写花信、试拆立体信封，并生成永久可转发给好友的拆礼链接。
+                        </p>
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onBackToStudio();
+                        onOpenUnboxCeremony();
+                      }}
+                      className="w-full py-3 px-4 rounded-xl bg-[#B95D76] hover:bg-[#9E4860] text-white text-xs sm:text-sm font-serif font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer shadow-xs"
+                    >
+                      <Mail className="w-4 h-4 shrink-0" />
+                      <span>立即开启「立体火漆信封」赠送与拆封仪式</span>
+                    </button>
+
+                    <div className="grid grid-cols-2 gap-2">
+                      <button
+                        type="button"
+                        onClick={onCopyGiftLink}
+                        className="py-2 px-3 rounded-xl bg-white hover:bg-[#F1F8F6] border border-[#5C8A82]/28 text-[#1D3A37] text-xs font-serif font-medium flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                      >
+                        {copiedGiftLink ? (
+                          <Check className="w-3.5 h-3.5 text-[#3F6B5D] shrink-0" />
+                        ) : (
+                          <Copy className="w-3.5 h-3.5 text-[#356D65] shrink-0" />
+                        )}
+                        <span>{copiedGiftLink ? '已复制拆礼链接' : '复制好友拆礼链接'}</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => setRewardTab('postcard')}
+                        className="py-2 px-3 rounded-xl bg-white hover:bg-[#F1F8F6] border border-[#5C8A82]/28 text-[#1D3A37] text-xs font-serif font-medium flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                      >
+                        <Sparkles className="w-3.5 h-3.5 text-[#C9788D] shrink-0" />
+                        <span>查看双面明信片</span>
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="rounded-xl bg-[#F7FBF9] border border-[#5C8A82]/26 p-3.5 space-y-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="font-serif text-sm font-bold text-[#1D3A37] flex items-center gap-1.5">
+                        <Sparkles className="w-4 h-4 text-[#C9788D]" />
+                        <span>高清莫奈纪念明信片</span>
+                      </div>
+                      <span className="text-[10px] font-serif text-[#4E7A6B] bg-[#E8F5EF] px-2 py-0.5 rounded-full">
+                        已随单解锁
+                      </span>
+                    </div>
+                    <MonetPostcardStudio
+                      box={box}
+                      stems={stems}
+                      pureBloomMode={pureBloomMode}
+                      atmosphere={atmosphere}
+                      capture3D={capture3D}
+                      unlocked
+                      editable
+                      compact
+                      onUpdateBox={onUpdateBox}
+                      onNotify={onNotify}
+                    />
+                  </div>
+                )}
 
                 <button
                   type="button"

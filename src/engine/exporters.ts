@@ -1208,7 +1208,9 @@ async function renderMonetPostcardCanvas(
   return canvas;
 }
 
-/** 生成 3:2 波浪明信片正面或背面 DataURL（用于实时预览与 3D 翻面） */
+let cachedPreviewCanvas: HTMLCanvasElement | null = null;
+
+/** 生成 3:2 波浪明信片正面或背面 DataURL（preview=true 时采用 840×560 WebP 极速预览，导出下载仍为 1680×1120 原图 PNG） */
 export async function generateMonetPostcardDataUrl(
   box: BoxConfig,
   stems: FlowerStemPlacement[],
@@ -1218,9 +1220,31 @@ export async function generateMonetPostcardDataUrl(
     atmosphere?: AtmosphereMode;
     style?: PostcardStyleId;
     side?: PostcardSide;
+    preview?: boolean;
   } = {}
 ): Promise<string> {
   const canvas = await renderMonetPostcardCanvas(box, stems, preview3DDataUrl, options);
+  if (options.preview) {
+    const pw = 840;
+    const ph = 560;
+    if (!cachedPreviewCanvas) {
+      cachedPreviewCanvas = document.createElement('canvas');
+      cachedPreviewCanvas.width = pw;
+      cachedPreviewCanvas.height = ph;
+    }
+    const pctx = cachedPreviewCanvas.getContext('2d');
+    if (pctx) {
+      pctx.clearRect(0, 0, pw, ph);
+      pctx.imageSmoothingEnabled = true;
+      pctx.imageSmoothingQuality = 'high';
+      pctx.drawImage(canvas, 0, 0, pw, ph);
+      const webp = cachedPreviewCanvas.toDataURL('image/webp', 0.86);
+      if (webp.startsWith('data:image/webp')) {
+        return webp;
+      }
+      return cachedPreviewCanvas.toDataURL('image/png');
+    }
+  }
   return canvas.toDataURL('image/png');
 }
 

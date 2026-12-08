@@ -388,6 +388,22 @@ export function App() {
       setActivePresetId('');
       setIsRecipientGift(true);
       setUnboxOpen(true);
+    } else if (window.location.pathname === '/pay/return') {
+      // 从支付宝回跳时自动还原付款前亲手定制的花束、刻字与氛围
+      try {
+        const rawDraft = sessionStorage.getItem('pf_checkout_draft');
+        if (rawDraft) {
+          const draft = JSON.parse(rawDraft);
+          if (draft?.box) setBox(draft.box);
+          if (Array.isArray(draft?.stems) && draft.stems.length > 0) setStems(draft.stems);
+          if (typeof draft?.pureBloomMode === 'boolean') setPureBloomMode(draft.pureBloomMode);
+          if (draft?.atmosphere) setAtmosphere(draft.atmosphere);
+          if (typeof draft?.activePresetId === 'string') setActivePresetId(draft.activePresetId);
+          if (draft?.designId) setCurrentDesignId(draft.designId);
+        }
+      } catch {
+        // ignore storage parse error
+      }
     }
 
     const payReturn = params.get('pay_return');
@@ -684,6 +700,21 @@ export function App() {
     setCreatingOrder(true);
     try {
       const designId = await ensureDesignSaved();
+      try {
+        sessionStorage.setItem(
+          'pf_checkout_draft',
+          JSON.stringify({
+            box,
+            stems,
+            atmosphere,
+            pureBloomMode,
+            activePresetId,
+            designId,
+          })
+        );
+      } catch {
+        // ignore quota errors
+      }
       const isMobile = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent);
       const res = await createPayOrder({ userId, skuId, designId, isMobile });
       setCheckout(res.checkout);
@@ -702,32 +733,49 @@ export function App() {
       setUnlockedDesignIds((prev) => (prev.includes(designId) ? prev : [...prev, designId]));
       setMetrics(res.metrics);
       setPayModalOpen(false);
-      openDossierAt('gift');
-      showToast(`已抵扣 1 次灵感包额度解锁本匣（余 ${res.quotaBalance} 次），已打开莫奈明信片与 1:1 刀版`);
+      setIsRecipientGift(false);
+      setUnboxOpen(true);
+      showToast(`已抵扣 1 次灵感包额度解锁本匣（余 ${res.quotaBalance} 次），已为你开启立体火漆信封赠礼`);
       refreshServerState();
     } catch (err) {
       showToast(err instanceof Error ? err.message : '抵扣失败');
     }
   };
 
-  const handlePaymentConfirmed = (data: {
-    quotaBalance: number;
-    designId: string | null;
-    unlocked: boolean;
-  }) => {
-    setQuotaBalance(data.quotaBalance);
-    if (data.designId && data.unlocked) {
-      setCurrentDesignId(data.designId);
-      setUnlockedDesignIds((prev) =>
-        prev.includes(data.designId!) ? prev : [...prev, data.designId!]
-      );
-    }
-    setPayModalOpen(false);
-    setCheckout(null);
-    openDossierAt('gift');
-    refreshServerState();
-    showToast('支付宝付款已确认！1:1 刀版、花店配方单与高清莫奈纪念明信片已全部解锁');
-  };
+  const capture3DStable = useCallback(() => stage3DRef.current?.captureDataUrl() || null, []);
+
+  const handlePaymentConfirmed = useCallback(
+    (data: { quotaBalance: number; designId: string | null; unlocked: boolean }) => {
+      setQuotaBalance(data.quotaBalance);
+      if (data.designId && data.unlocked) {
+        setCurrentDesignId(data.designId);
+        setUnlockedDesignIds((prev) =>
+          prev.includes(data.designId!) ? prev : [...prev, data.designId!]
+        );
+      }
+      setPayModalOpen(false);
+      setCheckout(null);
+      setIsRecipientGift(false);
+      setUnboxOpen(true);
+      refreshServerState();
+      showToast('支付宝付款已确认！已为你开启立体火漆信封赠礼，明信片与 1:1 刀版均已解锁');
+    },
+    [refreshServerState, showToast]
+  );
+
+  const handlePayReturnVerified = useCallback(
+    (data: { quotaBalance: number; designId: string | null; unlocked: boolean }) => {
+      setQuotaBalance(data.quotaBalance);
+      if (data.designId && data.unlocked) {
+        setCurrentDesignId(data.designId);
+        setUnlockedDesignIds((prev) =>
+          prev.includes(data.designId!) ? prev : [...prev, data.designId!]
+        );
+      }
+      refreshServerState();
+    },
+    [refreshServerState]
+  );
 
   const handleRefundOrder = async (outTradeNo: string) => {
     try {
@@ -939,7 +987,15 @@ export function App() {
             atmosphere={atmosphere}
             autoRotate={autoRotate3D}
             interactive
-            paused={floraModalOpen || galleryOpen || unboxOpen || soloFlowerOpen || dossierOpen}
+            paused={
+              floraModalOpen ||
+              galleryOpen ||
+              unboxOpen ||
+              soloFlowerOpen ||
+              dossierOpen ||
+              payModalOpen ||
+              isPayReturnRoute
+            }
             initialPreset={activeCamPreset}
           />
         </div>
@@ -2496,7 +2552,7 @@ export function App() {
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             onClick={() => setFloraModalOpen(false)}
-            className="fixed inset-0 z-[72] flex items-center justify-center p-3 sm:p-6 bg-[#1B3B3A]/48 backdrop-blur-sm overflow-y-auto"
+            className="fixed inset-0 z-[72] flex items-center justify-center p-3 sm:p-6 bg-[#1B3B3A]/62 overflow-y-auto"
           >
             <motion.div
               initial={{ opacity: 0, scale: 0.96, y: 12 }}
@@ -2567,7 +2623,7 @@ export function App() {
         stems={stems}
         pureBloomMode={pureBloomMode}
         atmosphere={atmosphere}
-        capture3D={() => stage3DRef.current?.captureDataUrl() || null}
+        capture3D={capture3DStable}
         unlocked={isCurrentUnlocked}
         copiedGiftLink={copiedGiftLink}
         exportBusy={exportBusy}
@@ -2593,7 +2649,7 @@ export function App() {
         atmosphere={atmosphere}
         isRecipientMode={isRecipientGift}
         unlocked={isCurrentUnlocked}
-        captureStage3D={() => stage3DRef.current?.captureDataUrl() || null}
+        captureStage3D={capture3DStable}
         onRequestUnlock={() => {
           setUnboxOpen(false);
           openPayModal('single_unlock');
@@ -2678,7 +2734,7 @@ export function App() {
         onClose={() => setPayModalOpen(false)}
       />
 
-      {/* 12.5 AI 网页应用收款同步回跳结果页（GET /pay/return，核验入账后立即可定制高清莫奈纪念明信片） */}
+      {/* 12.5 AI 网页应用收款同步回跳结果页（GET /pay/return，核验入账后优先呈现立体火漆信封赠礼与莫奈明信片） */}
       {isPayReturnRoute && (
         <PayReturnOverlay
           userId={userId}
@@ -2686,20 +2742,17 @@ export function App() {
           stems={stems}
           pureBloomMode={pureBloomMode}
           atmosphere={atmosphere}
-          capture3D={() => stage3DRef.current?.captureDataUrl() || null}
+          capture3D={capture3DStable}
+          copiedGiftLink={copiedGiftLink}
           onUpdateBox={updateBox}
           onOpenDossier={(tab = 'dieline') => openDossierAt(tab)}
-          onNotify={showToast}
-          onPaymentVerified={(data) => {
-            setQuotaBalance(data.quotaBalance);
-            if (data.designId && data.unlocked) {
-              setCurrentDesignId(data.designId);
-              setUnlockedDesignIds((prev) =>
-                prev.includes(data.designId!) ? prev : [...prev, data.designId!]
-              );
-            }
-            refreshServerState();
+          onOpenUnboxCeremony={() => {
+            setIsRecipientGift(false);
+            setUnboxOpen(true);
           }}
+          onCopyGiftLink={handleCopyGiftLink}
+          onNotify={showToast}
+          onPaymentVerified={handlePayReturnVerified}
           onBackToStudio={() => {
             window.history.replaceState({}, '', '/');
             setIsPayReturnRoute(false);
@@ -2735,7 +2788,7 @@ export function App() {
         isCurrentUnlocked={isCurrentUnlocked}
         quotaBalance={quotaBalance}
         savedDesigns={savedDesigns}
-        capture3D={() => stage3DRef.current?.captureDataUrl() || null}
+        capture3D={capture3DStable}
         onLoadExhibitToStage={handleLoadExhibitToStage}
         onLoadSavedDesign={handleLoadSavedDesign}
         onArchiveCurrent={handleManualSave}

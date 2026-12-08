@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Camera, Download, Lock, RefreshCw, Repeat2, Sparkles } from 'lucide-react';
 import type { AtmosphereMode, BoxConfig, FlowerStemPlacement } from '../types';
 import { analyzeBouquet } from '../engine/botanicals';
@@ -67,42 +67,125 @@ export function MonetPostcardStudio({
   const [saving, setSaving] = useState(false);
   const [snapshotTick, setSnapshotTick] = useState(0);
 
-  const analysis = analyzeBouquet(box, stems);
+  const capture3DRef = useRef(capture3D);
+  capture3DRef.current = capture3D;
+  const snapCacheRef = useRef<{ key: string; url: string | null }>({ key: '', url: null });
+  const frontRenderIdRef = useRef(0);
+  const backRenderIdRef = useRef(0);
+
+  const analysis = useMemo(() => analyzeBouquet(box, stems), [box, stems]);
   const activeStyleMeta = POSTCARD_STYLES.find((s) => s.id === selectedStyle) || POSTCARD_STYLES[0];
 
-  const refreshPreview = useCallback(async () => {
-    setRendering(true);
-    try {
-      const snap = capture3D();
-      const [fUrl, bUrl] = await Promise.all([
-        generateMonetPostcardDataUrl(box, stems, snap, {
+  const visual3DKey = useMemo(
+    () =>
+      [
+        box.structure,
+        box.paperPalette,
+        box.ribbonColor,
+        box.boxTitle,
+        box.boxSubtitle,
+        box.widthMm,
+        box.depthMm,
+        box.heightMm,
+        atmosphere,
+        pureBloomMode ? '1' : '0',
+        stems.map((s) => `${s.botanicalId}:${s.withLeaves === false ? '0' : '1'}`).join(','),
+        snapshotTick,
+        autoRefreshTrigger ?? '',
+      ].join('|'),
+    [
+      atmosphere,
+      autoRefreshTrigger,
+      box.boxSubtitle,
+      box.boxTitle,
+      box.depthMm,
+      box.heightMm,
+      box.paperPalette,
+      box.ribbonColor,
+      box.structure,
+      box.widthMm,
+      pureBloomMode,
+      snapshotTick,
+      stems,
+    ]
+  );
+
+  const getCached3DSnap = () => {
+    if (snapCacheRef.current.key === visual3DKey && snapCacheRef.current.url) {
+      return snapCacheRef.current.url;
+    }
+    const snap = capture3DRef.current();
+    snapCacheRef.current = { key: visual3DKey, url: snap };
+    return snap;
+  };
+
+  // 正面仅在 3D 花盒视觉/风格变化时渲染，绝不因输入祝福语重绘正面或重复截取 WebGL！
+  useEffect(() => {
+    const rid = ++frontRenderIdRef.current;
+    const timer = window.setTimeout(async () => {
+      setRendering(true);
+      try {
+        const snap = getCached3DSnap();
+        const fUrl = await generateMonetPostcardDataUrl(box, stems, snap, {
           pureBloomMode,
           atmosphere,
           style: selectedStyle,
           side: 'front',
-        }),
-        generateMonetPostcardDataUrl(box, stems, snap, {
+          preview: true,
+        });
+        if (frontRenderIdRef.current === rid) {
+          setFrontUrl(fUrl);
+        }
+      } catch {
+        // 静默忽略离屏重绘竞态
+      } finally {
+        if (frontRenderIdRef.current === rid) {
+          setRendering(false);
+        }
+      }
+    }, 180);
+    return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [visual3DKey, selectedStyle]);
+
+  // 背面仅在用户查看背面时按需渲染（输入祝福语 320ms 防抖），彻底消除打字与付款后卡顿！
+  useEffect(() => {
+    if (side !== 'back') return;
+    const rid = ++backRenderIdRef.current;
+    const timer = window.setTimeout(async () => {
+      setRendering(true);
+      try {
+        const bUrl = await generateMonetPostcardDataUrl(box, stems, null, {
           pureBloomMode,
           atmosphere,
           style: selectedStyle,
           side: 'back',
-        }),
-      ]);
-      setFrontUrl(fUrl);
-      setBackUrl(bUrl);
-    } catch {
-      // 静默忽略离屏重绘中的偶发竞态
-    } finally {
-      setRendering(false);
-    }
-  }, [atmosphere, box, capture3D, pureBloomMode, selectedStyle, stems]);
-
-  useEffect(() => {
-    const timer = window.setTimeout(() => {
-      refreshPreview();
-    }, 150);
+          preview: true,
+        });
+        if (backRenderIdRef.current === rid) {
+          setBackUrl(bUrl);
+        }
+      } catch {
+        // 静默忽略离屏重绘竞态
+      } finally {
+        if (backRenderIdRef.current === rid) {
+          setRendering(false);
+        }
+      }
+    }, 320);
     return () => window.clearTimeout(timer);
-  }, [refreshPreview, snapshotTick, autoRefreshTrigger]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    side,
+    selectedStyle,
+    atmosphere,
+    pureBloomMode,
+    box.boxTitle,
+    box.recipient,
+    box.sender,
+    box.dedication,
+    stems,
+  ]);
 
   const handleSavePostcard = async () => {
     if (!unlocked && onRequestUnlock) {
@@ -111,7 +194,7 @@ export function MonetPostcardStudio({
     }
     setSaving(true);
     try {
-      const snap = capture3D();
+      const snap = capture3DRef.current();
       await downloadMonetPostcardPng(box, stems, snap, {
         pureBloomMode,
         atmosphere,

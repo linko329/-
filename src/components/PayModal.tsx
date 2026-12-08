@@ -34,25 +34,34 @@ interface PayModalProps {
 
 /**
  * 官方 SDK 规范：alipay.trade.page.pay 返回 HTML <form> 字符串，
- * 前端必须将其挂载到 DOM 并调用 form.submit() 提交跳转支付宝收银台，严禁直接赋值 window.location.href。
+ * 前端必须将其挂载到隐藏 DOM 并调用 form.submit() 提交跳转支付宝收银台，严禁直接赋值 window.location.href。
+ * 修复：
+ * 1. 不再挂载全屏白底遮罩（避免浏览器 BFCache 点“返回”时整屏白屏卡死）；
+ * 2. 电脑端默认在新标签页（target="_blank"）打开支付宝收银台，不想付款直接关闭标签页即可回到原展台；
+ * 3. 手机端在当前页无遮罩提交，并在 pageshow 时自动清理临时表单确保返回畅通。
  */
-function submitAlipayPaymentHtml(paymentHtml: string) {
+function cleanupAlipaySubmitForms() {
+  document.querySelectorAll('[data-alipay-submit-form="1"]').forEach((el) => el.remove());
+}
+
+function submitAlipayPaymentHtml(paymentHtml: string, openInNewTab: boolean) {
+  cleanupAlipaySubmitForms();
   const container = document.createElement('div');
+  container.setAttribute('data-alipay-submit-form', '1');
+  container.style.display = 'none';
   container.innerHTML = paymentHtml;
-  container.style.position = 'fixed';
-  container.style.top = '0';
-  container.style.left = '0';
-  container.style.width = '100%';
-  container.style.height = '100%';
-  container.style.zIndex = '9999';
-  container.style.background = 'rgba(252, 252, 248, 0.96)';
-  container.style.display = 'flex';
-  container.style.alignItems = 'center';
-  container.style.justifyContent = 'center';
   document.body.appendChild(container);
   const form = container.querySelector('form');
   if (form) {
+    if (openInNewTab) {
+      form.setAttribute('target', '_blank');
+    } else {
+      form.removeAttribute('target');
+    }
     form.submit();
+  }
+  if (openInNewTab) {
+    window.setTimeout(cleanupAlipaySubmitForms, 1500);
   }
 }
 
@@ -74,19 +83,55 @@ export function PayModal({
   const [closingOrder, setClosingOrder] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [checkingRemote, setCheckingRemote] = useState(false);
+  const [launchedCashier, setLaunchedCashier] = useState(false);
+
+  const isMobileBrowser =
+    typeof navigator !== 'undefined' && /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent);
+
+  useEffect(() => {
+    const onPageShow = () => cleanupAlipaySubmitForms();
+    window.addEventListener('pageshow', onPageShow);
+    return () => window.removeEventListener('pageshow', onPageShow);
+  }, []);
 
   useEffect(() => {
     if (!open) {
       setErrorMsg(null);
       setClosingOrder(false);
       setCheckingRemote(false);
+      setLaunchedCashier(false);
+      cleanupAlipaySubmitForms();
     }
   }, [open]);
 
-  const handleSubmitPageForm = () => {
+  // 电脑端新标签页打开支付宝后，切回本页时自动静默查一次单
+  useEffect(() => {
+    if (!open || !launchedCashier || !checkout?.outTradeNo) return;
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') {
+        queryPayOrderStatus(checkout.outTradeNo)
+          .then((res) => {
+            if (res.order.status === 'PAID' || res.businessState === 'PAID') {
+              onPaymentConfirmed({
+                quotaBalance: res.quotaBalance,
+                designId: res.designId,
+                unlocked: res.unlocked,
+              });
+            }
+          })
+          .catch(() => {});
+      }
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => document.removeEventListener('visibilitychange', onVisible);
+  }, [checkout?.outTradeNo, launchedCashier, onPaymentConfirmed, open]);
+
+  const handleSubmitPageForm = (forceSameTab = false) => {
     if (!checkout?.paymentHtml) return;
     setErrorMsg(null);
-    submitAlipayPaymentHtml(checkout.paymentHtml);
+    const openInNewTab = !forceSameTab && !isMobileBrowser;
+    setLaunchedCashier(true);
+    submitAlipayPaymentHtml(checkout.paymentHtml, openInNewTab);
   };
 
   const handleCloseUnpaidOrder = async () => {
@@ -134,7 +179,7 @@ export function PayModal({
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          className="fixed inset-0 z-[90] flex items-center justify-center p-4 bg-[#1B3B3A]/52 backdrop-blur-sm"
+          className="fixed inset-0 z-[90] flex items-center justify-center p-4 bg-[#1B3B3A]/60"
           onClick={onClose}
         >
           <motion.div
@@ -336,18 +381,40 @@ export function PayModal({
                         </span>
                       </div>
                       <p className="pt-2 border-t border-[#1677FF]/15 text-[11px] text-[#466D67] leading-relaxed">
-                        点击下方按钮将渲染并自动提交支付宝 POST 支付表单跳转至官方收银台；付款完成后自动回跳至 <code className="font-mono">/pay/return</code> 并由服务端主动查单核验解锁。
+                        {isMobileBrowser
+                          ? '点击下方按钮将跳转支付宝官方收银台；若取消付款，直接点浏览器返回即可回到主展台。'
+                          : '点击下方按钮将在新标签页打开支付宝官方收银台，本页保持原样；若暂不付款直接关掉新标签页即可回到主展台！'}
                       </p>
                     </div>
 
+                    {launchedCashier && !isMobileBrowser && (
+                      <div className="p-3 rounded-xl bg-[#E8F5EF] border border-[#4E7A6B]/30 text-[11px] text-[#285649] leading-relaxed">
+                        已在新标签页打开支付宝收银台。付完款切回本页会自动查单并开启<strong>立体火漆信封赠礼</strong>；如果暂不付款，直接点右下角返回主展台即可。
+                      </div>
+                    )}
+
                     <button
                       type="button"
-                      onClick={handleSubmitPageForm}
+                      onClick={() => handleSubmitPageForm(false)}
                       className="w-full py-3 rounded-xl bg-[#1677FF] hover:bg-[#0D62DE] text-white text-sm font-medium flex items-center justify-center gap-2 transition-colors cursor-pointer shadow-xs"
                     >
                       <ExternalLink className="w-4 h-4" />
-                      <span>立即提交表单前往支付宝收银台（¥{checkout.amountYuan}）</span>
+                      <span>
+                        {launchedCashier
+                          ? `重新打开支付宝收银台（¥${checkout.amountYuan}）`
+                          : `前往支付宝收银台付款（¥${checkout.amountYuan}）`}
+                      </span>
                     </button>
+
+                    {!isMobileBrowser && launchedCashier && (
+                      <button
+                        type="button"
+                        onClick={() => handleSubmitPageForm(true)}
+                        className="w-full text-center text-[11px] text-[#527C75] hover:text-[#1D3A37] underline cursor-pointer"
+                      >
+                        如果浏览器拦截了新标签页，点此在当前页直接跳转
+                      </button>
+                    )}
 
                     <div className="grid grid-cols-2 gap-2">
                       <button
@@ -356,7 +423,7 @@ export function PayModal({
                         onClick={handleCheckRemoteStatus}
                         className="py-2.5 px-3 rounded-xl bg-[#2D5F58] hover:bg-[#224A45] text-white text-xs font-medium cursor-pointer disabled:opacity-60"
                       >
-                        {checkingRemote ? '正在主动查单…' : '已付款，主动查单核验'}
+                        {checkingRemote ? '正在主动查单…' : '已付款，立即核验解锁'}
                       </button>
                       <button
                         type="button"
@@ -364,9 +431,17 @@ export function PayModal({
                         onClick={handleCloseUnpaidOrder}
                         className="py-2.5 px-3 rounded-xl bg-[#EFF7F5] hover:bg-[#E1EFEA] border border-[#5C8A82]/28 text-[#365E58] text-xs font-medium cursor-pointer disabled:opacity-60"
                       >
-                        {closingOrder ? '正在关单…' : '取消并关闭交易'}
+                        {closingOrder ? '正在关单…' : '取消订单并返回'}
                       </button>
                     </div>
+
+                    <button
+                      type="button"
+                      onClick={onClose}
+                      className="w-full py-2 px-3 rounded-xl text-xs text-[#4C736C] hover:text-[#1D3A37] hover:bg-[#EFF7F5] transition-colors cursor-pointer"
+                    >
+                      先不付款，直接返回主界面
+                    </button>
 
                     {errorMsg && (
                       <div className="p-3 rounded-lg bg-[#FAF0F3] text-[#8A465A] text-xs border border-[#D49FAE]/40">
