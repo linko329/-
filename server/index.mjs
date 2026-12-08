@@ -696,8 +696,8 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
-server.listen(cfg.port, () => {
+server.listen(cfg.port, '0.0.0.0', () => {
   console.log(
-    `[纸花匣 Papier Flora] 服务已启动: http://localhost:${cfg.port} | 支付模式: ${cfg.payMode} (${cfg.envType})`
+    `[纸花匣 Papier Flora] 服务已启动: http://0.0.0.0:${cfg.port} | 支付模式: ${cfg.payMode} (${cfg.envType})`
   );
 });
