@@ -332,7 +332,7 @@ export class PapierFlora3DController {
 
   private isDragging = false;
   private dragMode: 'orbit' | 'pan' = 'orbit';
-  private suppressContextMenuUntil = 0;
+  private spacePressed = false;
   private lastPointerX = 0;
   private lastPointerY = 0;
   private activePointers = new Map<number, { x: number; y: number }>();
@@ -533,26 +533,35 @@ export class PapierFlora3DController {
   private bindPointerEvents() {
     const dom = this.renderer.domElement;
     dom.addEventListener('pointerdown', this.onPointerDown);
-    dom.addEventListener('contextmenu', this.onContextMenu);
-    window.addEventListener('contextmenu', this.onWindowContextMenu, true);
     window.addEventListener('pointermove', this.onPointerMove);
     window.addEventListener('pointerup', this.onPointerUp);
     window.addEventListener('pointercancel', this.onPointerUp);
+    window.addEventListener('keydown', this.onKeyDown);
+    window.addEventListener('keyup', this.onKeyUp);
+    window.addEventListener('blur', this.onWindowBlur);
     dom.addEventListener('wheel', this.onWheel, { passive: false });
   }
 
-  private onContextMenu = (e: MouseEvent) => {
-    e.preventDefault();
+  private onKeyDown = (e: KeyboardEvent) => {
+    if (e.code !== 'Space') return;
+    const tag = (e.target as HTMLElement | null)?.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+    this.spacePressed = true;
+    if (!this.isDragging) {
+      this.renderer.domElement.style.cursor = 'move';
+    }
   };
 
-  private onWindowContextMenu = (e: MouseEvent) => {
-    if (
-      this.isDragging ||
-      performance.now() < this.suppressContextMenuUntil ||
-      this.container.contains(e.target as Node | null)
-    ) {
-      e.preventDefault();
+  private onKeyUp = (e: KeyboardEvent) => {
+    if (e.code !== 'Space') return;
+    this.spacePressed = false;
+    if (!this.isDragging) {
+      this.renderer.domElement.style.cursor = 'grab';
     }
+  };
+
+  private onWindowBlur = () => {
+    this.spacePressed = false;
   };
 
   private getPinchMetrics(): { dist: number; cx: number; cy: number } | null {
@@ -577,9 +586,10 @@ export class PapierFlora3DController {
   }
 
   private onPointerDown = (e: PointerEvent) => {
-    if (e.button === 1 || e.button === 2) {
+    // 放行鼠标右键，完全不与浏览器原生右键菜单或鼠标手势冲突
+    if (e.button === 2) return;
+    if (e.button === 1) {
       e.preventDefault();
-      this.suppressContextMenuUntil = performance.now() + 600;
     }
     try {
       this.renderer.domElement.setPointerCapture(e.pointerId);
@@ -594,8 +604,8 @@ export class PapierFlora3DController {
       this.lastPinchCenter = m ? { x: m.cx, y: m.cy } : null;
       this.dragMode = 'pan';
     } else {
-      // 右键 / 中键 / Shift+左键拖拽即可上下左右平移画面；普通左键拖拽为 360° 旋转
-      this.dragMode = e.button === 2 || e.button === 1 || e.shiftKey ? 'pan' : 'orbit';
+      // 中键 / Shift+左键 / 空格+左键拖拽即可上下左右平移；普通左键拖拽为 360° 旋转
+      this.dragMode = e.button === 1 || e.shiftKey || this.spacePressed ? 'pan' : 'orbit';
       this.lastPointerX = e.clientX;
       this.lastPointerY = e.clientY;
       this.lastPinchDist = null;
@@ -634,7 +644,6 @@ export class PapierFlora3DController {
     this.lastPointerY = e.clientY;
 
     if (this.dragMode === 'pan') {
-      this.suppressContextMenuUntil = performance.now() + 500;
       this.applyPanDelta(dx, dy);
       return;
     }
@@ -644,9 +653,6 @@ export class PapierFlora3DController {
 
   private onPointerUp = (e: PointerEvent) => {
     if (!this.activePointers.has(e.pointerId)) return;
-    if (this.dragMode === 'pan' || e.button === 2) {
-      this.suppressContextMenuUntil = performance.now() + 400;
-    }
     try {
       if (this.renderer.domElement.hasPointerCapture(e.pointerId)) {
         this.renderer.domElement.releasePointerCapture(e.pointerId);
@@ -2610,11 +2616,12 @@ export class PapierFlora3DController {
     }
     const dom = this.renderer.domElement;
     dom.removeEventListener('pointerdown', this.onPointerDown);
-    dom.removeEventListener('contextmenu', this.onContextMenu);
-    window.removeEventListener('contextmenu', this.onWindowContextMenu, true);
     window.removeEventListener('pointermove', this.onPointerMove);
     window.removeEventListener('pointerup', this.onPointerUp);
     window.removeEventListener('pointercancel', this.onPointerUp);
+    window.removeEventListener('keydown', this.onKeyDown);
+    window.removeEventListener('keyup', this.onKeyUp);
+    window.removeEventListener('blur', this.onWindowBlur);
     dom.removeEventListener('wheel', this.onWheel);
     if (this.activePlateTex) {
       this.activePlateTex.dispose();
