@@ -325,10 +325,9 @@ export class PapierFlora3DController {
   private currentDistance = 3.75;
   private targetLookY = 0.9;
   private currentLookY = 0.9;
-  private targetPanX = 0;
-  private currentPanX = 0;
-  private targetPanZ = 0;
-  private currentPanZ = 0;
+  /** 屏幕空间水平平移偏移（始终锁死花筒中心纵轴 (0, y, 0) 为旋转轴，拖拽平移后再怎么转也永远绕花筒中心原地自转！） */
+  private targetPanScreenX = 0;
+  private currentPanScreenX = 0;
 
   private isDragging = false;
   private dragMode: 'orbit' | 'pan' = 'orbit';
@@ -575,12 +574,12 @@ export class PapierFlora3DController {
   }
 
   private applyPanDelta(dx: number, dy: number) {
-    // 依据当前相机缩放距离与朝向，顺滑上下左右平移焦点（放大看盒身铭牌或花瓣特写超自由！）
+    // 屏幕空间水平偏移 + 纵轴高度微调：自由拖动花筒位置，同时保持旋转轴永远锁死在花筒中心！
     const panSpeed = Math.max(0.0009, this.currentDistance * 0.00095);
-    const cosY = Math.cos(this.currentYaw);
-    const sinY = Math.sin(this.currentYaw);
-    this.targetPanX = Math.max(-1.05, Math.min(1.05, this.targetPanX - dx * panSpeed * cosY));
-    this.targetPanZ = Math.max(-1.05, Math.min(1.05, this.targetPanZ + dx * panSpeed * sinY));
+    this.targetPanScreenX = Math.max(
+      -1.15,
+      Math.min(1.15, this.targetPanScreenX - dx * panSpeed)
+    );
     this.targetLookY = Math.max(0.18, Math.min(2.35, this.targetLookY + dy * panSpeed * 1.15));
     this.forceRenderOnce = true;
   }
@@ -730,8 +729,7 @@ export class PapierFlora3DController {
   }
 
   public setCameraPreset(preset: CameraPreset, instant = false) {
-    this.targetPanX = 0;
-    this.targetPanZ = 0;
+    this.targetPanScreenX = 0;
     if (preset === 'threeQuarter') {
       this.targetYaw = 0.34;
       this.targetPitch = 0.24;
@@ -768,8 +766,7 @@ export class PapierFlora3DController {
       this.currentPitch = this.targetPitch;
       this.currentDistance = this.targetDistance;
       this.currentLookY = this.targetLookY;
-      this.currentPanX = this.targetPanX;
-      this.currentPanZ = this.targetPanZ;
+      this.currentPanScreenX = this.targetPanScreenX;
     }
     this.forceRenderOnce = true;
   }
@@ -2531,8 +2528,7 @@ export class PapierFlora3DController {
       Math.abs(this.targetPitch - this.currentPitch) > 0.00045 ||
       Math.abs(this.targetDistance - this.currentDistance) > 0.0012 ||
       Math.abs(this.targetLookY - this.currentLookY) > 0.0006 ||
-      Math.abs(this.targetPanX - this.currentPanX) > 0.0006 ||
-      Math.abs(this.targetPanZ - this.currentPanZ) > 0.0006;
+      Math.abs(this.targetPanScreenX - this.currentPanScreenX) > 0.0006;
     const isInteracting =
       this.isDragging ||
       this.activePointers.size > 0 ||
@@ -2579,8 +2575,7 @@ export class PapierFlora3DController {
     this.currentPitch += (this.targetPitch - this.currentPitch) * lerp;
     this.currentDistance += (this.targetDistance - this.currentDistance) * lerp;
     this.currentLookY += (this.targetLookY - this.currentLookY) * lerp;
-    this.currentPanX += (this.targetPanX - this.currentPanX) * lerp;
-    this.currentPanZ += (this.targetPanZ - this.currentPanZ) * lerp;
+    this.currentPanScreenX += (this.targetPanScreenX - this.currentPanScreenX) * lerp;
 
     // 连续适配任意屏宽纵横比（360 窄手机 0.46 → 480 大屏手机 0.56 → 平板竖屏 0.75 → 平板横屏/桌面 1.3+），无硬切缩放跳变
     const aspect = Math.max(0.42, this.camera.aspect);
@@ -2590,12 +2585,15 @@ export class PapierFlora3DController {
         : 1.0;
     const effectiveDist = this.currentDistance * portraitBoost;
     const rHoriz = effectiveDist * Math.cos(this.currentPitch);
+    // 相机右方向单位向量 (cosYaw, 0, -sinYaw)：让水平平移随镜头同步，旋转中心永远死锁在花筒纵轴 (0, y, 0)！
+    const offX = this.currentPanScreenX * Math.cos(this.currentYaw);
+    const offZ = -this.currentPanScreenX * Math.sin(this.currentYaw);
     this.camera.position.set(
-      this.currentPanX + Math.sin(this.currentYaw) * rHoriz,
+      offX + Math.sin(this.currentYaw) * rHoriz,
       this.currentLookY + Math.sin(this.currentPitch) * effectiveDist,
-      this.currentPanZ + Math.cos(this.currentYaw) * rHoriz
+      offZ + Math.cos(this.currentYaw) * rHoriz
     );
-    this.camera.lookAt(this.currentPanX, this.currentLookY, this.currentPanZ);
+    this.camera.lookAt(offX, this.currentLookY, offZ);
 
     if (this.flowersGroup.visible) {
       for (const s of this.stemRefs) {
