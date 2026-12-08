@@ -3,6 +3,7 @@ import {
   Eye,
   Flower2,
   Leaf,
+  MapPin,
   Minus,
   Plus,
   RotateCcw,
@@ -10,6 +11,8 @@ import {
   Scissors,
   Sparkles,
   Trash2,
+  Undo2,
+  X,
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
@@ -24,6 +27,8 @@ import {
 import { BOTANICAL_ANATOMY } from '../engine/monetFlowers3D';
 import { FoldStage3D, type FoldStage3DHandle } from './FoldStage3D';
 
+type PlacementZone = 'auto' | 'left' | 'center' | 'right' | 'front' | 'back';
+
 interface BotanicalStageProps {
   box: BoxConfig;
   stems: FlowerStemPlacement[];
@@ -34,6 +39,38 @@ interface BotanicalStageProps {
   onDisablePureBloom?: (reason: string) => void;
   onAdjustBoxWidth: (nextWidthMm: number, label?: string) => void;
   onInspectSoloFlower?: (botanicalId: string) => void;
+  onNotify?: (msg: string) => void;
+}
+
+/** 按品种轮询交错打散：彻底杜绝相同花材在排花时挤到一起 */
+function interleaveBySpecies(list: FlowerStemPlacement[]): FlowerStemPlacement[] {
+  const bySpecies = new Map<string, FlowerStemPlacement[]>();
+  for (const st of list) {
+    const arr = bySpecies.get(st.botanicalId);
+    if (arr) arr.push(st);
+    else bySpecies.set(st.botanicalId, [st]);
+  }
+  const queues = Array.from(bySpecies.values()).sort((a, b) => b.length - a.length);
+  const out: FlowerStemPlacement[] = [];
+  let hasMore = true;
+  while (hasMore) {
+    hasMore = false;
+    for (const q of queues) {
+      const next = q.shift();
+      if (next) {
+        out.push(next);
+        if (q.length > 0) hasMore = true;
+      }
+    }
+  }
+  return out;
+}
+
+function describeStemPosition(st: FlowerStemPlacement): string {
+  const hLabel =
+    st.x <= -0.45 ? '极左' : st.x <= -0.14 ? '偏左' : st.x >= 0.45 ? '极右' : st.x >= 0.14 ? '偏右' : '居中';
+  const lLabel = st.layer === 0 ? '后排' : st.layer === 1 ? '中排' : '前排';
+  return `${hLabel}·${lLabel}`;
 }
 
 export function BotanicalStage({
@@ -46,14 +83,42 @@ export function BotanicalStage({
   onDisablePureBloom,
   onAdjustBoxWidth,
   onInspectSoloFlower,
+  onNotify,
 }: BotanicalStageProps) {
   const [categoryFilter, setCategoryFilter] = useState<'all' | 'hero' | 'accent' | 'foliage'>('all');
   const [pickWithLeaves, setPickWithLeaves] = useState<boolean>(() => !pureBloomMode);
+  const [placementZone, setPlacementZone] = useState<PlacementZone>('auto');
   const [autoRotate, setAutoRotate] = useState<boolean>(false);
   const [previewStems, setPreviewStems] = useState<FlowerStemPlacement[]>(stems);
+  const [undoStack, setUndoStack] = useState<FlowerStemPlacement[][]>([]);
+  const [arrangeStyleIdx, setArrangeStyleIdx] = useState<number>(0);
+  const [editingBotanicalId, setEditingBotanicalId] = useState<string | null>(null);
+  const [editingStemUid, setEditingStemUid] = useState<string | null>(null);
   const preview3DRef = useRef<FoldStage3DHandle | null>(null);
   const stemsRef = useRef<FlowerStemPlacement[]>(stems);
+  const sliderUndoArmedRef = useRef<boolean>(false);
   stemsRef.current = stems;
+
+  const pushUndoSnapshot = (snapshot: FlowerStemPlacement[]) => {
+    setUndoStack((prev) => [...prev.slice(-19), snapshot.map((s) => ({ ...s }))]);
+  };
+
+  const commitStems = (next: FlowerStemPlacement[], recordUndo = true) => {
+    if (recordUndo) {
+      pushUndoSnapshot(stemsRef.current);
+    }
+    stemsRef.current = next;
+    onChangeStems(next);
+  };
+
+  const handleUndo = () => {
+    if (undoStack.length === 0) return;
+    const prevSnapshot = undoStack[undoStack.length - 1];
+    setUndoStack((stack) => stack.slice(0, -1));
+    stemsRef.current = prevSnapshot;
+    onChangeStems(prevSnapshot);
+    onNotify?.('已撤回上一步插花操作');
+  };
 
   useEffect(() => {
     if (pureBloomMode) {
@@ -124,31 +189,104 @@ export function BotanicalStage({
       .filter((entry) => Boolean(entry.meta));
   }, [stems]);
 
-  // 按真实法式花艺师分层角色智能落位（新插花枝自动错落铺开，支持快速连点不丢枝）
+  /** 为新插花材挑选与同类花材距离最远、错落不打架的黄金落位（支持自选方位区） */
+  const pickSmartPlacement = (
+    botanicalId: string,
+    current: FlowerStemPlacement[],
+    zone: PlacementZone
+  ): { x: number; y: number; layer: 0 | 1 | 2; angleDeg: number } => {
+    const role = BOTANICAL_ANATOMY[botanicalId]?.floristRole ?? 'focal';
+    const isCharm = botanicalId === 'wax_seal_charm' || botanicalId === 'velvet_bow_pick';
+    const defaultLayer: 0 | 1 | 2 = isCharm
+      ? 2
+      : role === 'line'
+      ? 0
+      : role === 'focal'
+      ? 2
+      : 1;
+
+    const span = role === 'line' ? 0.7 : role === 'filler' ? 0.58 : role === 'mass' ? 0.48 : 0.46;
+    const baseY = role === 'line' ? 0.88 : role === 'filler' ? 0.74 : role === 'mass' ? 0.58 : 0.45;
+
+    const xCandidates =
+      zone === 'left'
+        ? [-0.66, -0.48, -0.32, -0.22]
+        : zone === 'right'
+        ? [0.66, 0.48, 0.32, 0.22]
+        : zone === 'center'
+        ? [-0.14, 0, 0.14]
+        : [-span, -span * 0.68, -span * 0.36, -0.1, 0.12, span * 0.38, span * 0.68, span];
+
+    const layerCandidates: (0 | 1 | 2)[] =
+      zone === 'front'
+        ? [2]
+        : zone === 'back'
+        ? [0]
+        : role === 'focal'
+        ? [2, 1]
+        : role === 'mass' || role === 'filler'
+        ? [1, 0, 2]
+        : [0, 1];
+
+    const yOffsets =
+      zone === 'front'
+        ? [-0.06, 0.02, 0.08]
+        : zone === 'back'
+        ? [0.06, 0.14, 0.2]
+        : [-0.07, 0.01, 0.09];
+
+    const sameSpecies = current.filter((s) => s.botanicalId === botanicalId);
+
+    let best = {
+      x: 0,
+      y: baseY,
+      layer: defaultLayer,
+      score: -Infinity,
+    };
+
+    for (const cx of xCandidates) {
+      const domeArc = (1 - Math.min(1, (cx / 0.78) ** 2)) * 0.08;
+      for (const clayer of layerCandidates) {
+        const layerYShift = clayer === 0 ? 0.1 : clayer === 2 ? -0.04 : 0.02;
+        for (const dy of yOffsets) {
+          const cy = Math.max(0.34, Math.min(0.96, baseY + domeArc + layerYShift + dy));
+          // 与同品种花材保持最大错位（水平差权重高，强制一左一右、一高一低）
+          let sameMin = 2.4;
+          for (const s of sameSpecies) {
+            const d = Math.hypot((cx - s.x) * 1.45, (cy - s.y) * 1.15, (clayer - s.layer) * 0.32);
+            if (d < sameMin) sameMin = d;
+          }
+          // 同时避开所有花材的拥挤点，自动填补花束空隙
+          let allMin = 1.6;
+          for (const s of current) {
+            const d = Math.hypot((cx - s.x) * 1.1, (cy - s.y) * 1.0, (clayer - s.layer) * 0.4);
+            if (d < allMin) allMin = d;
+          }
+          const layerBonus = clayer === defaultLayer ? 0.08 : 0;
+          const score = sameMin * 3.4 + allMin * 1.2 + layerBonus - Math.abs(cx) * 0.04;
+          if (score > best.score) {
+            best = { x: cx, y: cy, layer: clayer, score };
+          }
+        }
+      }
+    }
+
+    const x = Number(Math.max(-0.85, Math.min(0.85, best.x)).toFixed(2));
+    const y = Number(Math.max(0.32, Math.min(0.98, best.y)).toFixed(2));
+    return {
+      x,
+      y,
+      layer: best.layer,
+      angleDeg: Math.round(x * (role === 'line' ? 34 : 24)),
+    };
+  };
+
+  // 按真实法式花艺师分层角色智能落位（新插花枝自动错开同类，支持自选方位与快速连点）
   const addBotanical = (botanicalId: string) => {
     const meta = BOTANICAL_MAP[botanicalId];
     if (!meta) return;
     const current = stemsRef.current;
-    const role = BOTANICAL_ANATOMY[botanicalId]?.floristRole ?? 'focal';
-    const sameCount = current.filter((s) => s.botanicalId === botanicalId).length;
-    const totalCount = current.length;
-    // 用黄金角相位打散水平落位，天然错落不扎堆
-    const goldenWave = Math.sin((totalCount + 1) * 2.39996 + sameCount * 1.1);
-    const span = role === 'line' ? 0.72 : role === 'filler' ? 0.58 : role === 'mass' ? 0.44 : 0.38;
-    const baseY = role === 'line' ? 0.92 : role === 'filler' ? 0.78 : role === 'mass' ? 0.56 : 0.44;
-    const layer: 0 | 1 | 2 =
-      botanicalId === 'wax_seal_charm' || botanicalId === 'velvet_bow_pick'
-        ? 2
-        : role === 'line'
-        ? 0
-        : role === 'focal'
-        ? 2
-        : 1;
-
-    const x = Number(Math.max(-0.85, Math.min(0.85, goldenWave * span)).toFixed(2));
-    const y = Number(
-      Math.max(0.26, Math.min(0.98, baseY + (sameCount % 2 === 0 ? 0.04 : -0.05))).toFixed(2)
-    );
+    const placed = pickSmartPlacement(botanicalId, current, placementZone);
 
     const isPureFoliage = meta.category === 'foliage' && botanicalId !== 'golden_wheat';
     if (pureBloomMode && isPureFoliage) {
@@ -158,17 +296,19 @@ export function BotanicalStage({
     const newStem: FlowerStemPlacement = {
       uid: `st_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 5)}`,
       botanicalId,
-      x,
-      y,
-      layer,
-      angleDeg: Math.round(x * (role === 'line' ? 38 : 26)),
+      x: placed.x,
+      y: placed.y,
+      layer: placed.layer,
+      angleDeg: placed.angleDeg,
       scale: 1,
-      flipX: x > 0.15,
+      flipX: placed.x > 0.1,
       withLeaves: isPureFoliage ? true : pickWithLeaves,
     };
     const next = [...current, newStem];
-    stemsRef.current = next;
-    onChangeStems(next);
+    commitStems(next, true);
+    if (editingBotanicalId === botanicalId) {
+      setEditingStemUid(newStem.uid);
+    }
   };
 
   const removeOneBotanical = (botanicalId: string) => {
@@ -176,11 +316,96 @@ export function BotanicalStage({
     for (let i = current.length - 1; i >= 0; i--) {
       if (current[i].botanicalId === botanicalId) {
         const next = [...current.slice(0, i), ...current.slice(i + 1)];
-        stemsRef.current = next;
-        onChangeStems(next);
+        commitStems(next, true);
+        if (editingStemUid === current[i].uid) {
+          setEditingStemUid(null);
+        }
         return;
       }
     }
+  };
+
+  const removeStemByUid = (uid: string) => {
+    const next = stemsRef.current.filter((s) => s.uid !== uid);
+    commitStems(next, true);
+    if (editingStemUid === uid) {
+      setEditingStemUid(null);
+    }
+  };
+
+  const updateStemPosition = (
+    uid: string,
+    patch: Partial<Pick<FlowerStemPlacement, 'x' | 'y' | 'layer'>>,
+    recordUndo = true
+  ) => {
+    const next = stemsRef.current.map((s) => {
+      if (s.uid !== uid) return s;
+      const role = BOTANICAL_ANATOMY[s.botanicalId]?.floristRole ?? 'focal';
+      const nx = patch.x !== undefined ? Number(Math.max(-0.85, Math.min(0.85, patch.x)).toFixed(2)) : s.x;
+      const ny = patch.y !== undefined ? Number(Math.max(0.32, Math.min(0.98, patch.y)).toFixed(2)) : s.y;
+      const nlayer = patch.layer !== undefined ? patch.layer : s.layer;
+      return {
+        ...s,
+        x: nx,
+        y: ny,
+        layer: nlayer,
+        angleDeg: Math.round(nx * (role === 'line' ? 34 : 24)),
+        flipX: nx > 0.1,
+      };
+    });
+    commitStems(next, recordUndo);
+  };
+
+  /** 一键把同一品种的多枝花拉成左右高低对角错开 */
+  const staggerSameSpecies = (botanicalId: string) => {
+    const targets = stemsRef.current.filter((s) => s.botanicalId === botanicalId);
+    if (targets.length < 2) return;
+    const role = BOTANICAL_ANATOMY[botanicalId]?.floristRole ?? 'focal';
+    const span = role === 'line' ? 0.66 : role === 'filler' ? 0.56 : 0.46;
+    const baseY = role === 'line' ? 0.88 : role === 'filler' ? 0.74 : role === 'mass' ? 0.58 : 0.46;
+    const patterns: Record<number, { x: number; y: number; layer: 0 | 1 | 2 }[]> = {
+      2: [
+        { x: -span * 0.78, y: baseY - 0.02, layer: role === 'focal' ? 2 : 1 },
+        { x: span * 0.82, y: baseY + 0.1, layer: role === 'line' ? 0 : 1 },
+      ],
+      3: [
+        { x: -span * 0.85, y: baseY + 0.04, layer: role === 'focal' ? 2 : 1 },
+        { x: 0.06, y: baseY + 0.14, layer: role === 'line' ? 0 : 1 },
+        { x: span * 0.85, y: baseY - 0.04, layer: role === 'line' ? 0 : 2 },
+      ],
+    };
+
+    const assigned = new Map<string, { x: number; y: number; layer: 0 | 1 | 2 }>();
+    targets.forEach((st, idx) => {
+      const preset = patterns[targets.length]?.[idx];
+      if (preset) {
+        assigned.set(st.uid, preset);
+      } else {
+        const ratio = (idx / (targets.length - 1)) * 2 - 1;
+        const x = ratio * span;
+        const y = baseY + (idx % 2 === 0 ? 0.08 : -0.04) - Math.abs(ratio) * 0.06;
+        const layer: 0 | 1 | 2 = role === 'line' ? 0 : idx % 2 === 0 ? 2 : 1;
+        assigned.set(st.uid, { x, y, layer });
+      }
+    });
+
+    const next = stemsRef.current.map((s) => {
+      const p = assigned.get(s.uid);
+      if (!p) return s;
+      const nx = Number(Math.max(-0.82, Math.min(0.82, p.x)).toFixed(2));
+      const ny = Number(Math.max(0.34, Math.min(0.96, p.y)).toFixed(2));
+      return {
+        ...s,
+        x: nx,
+        y: ny,
+        layer: p.layer,
+        angleDeg: Math.round(nx * (role === 'line' ? 34 : 24)),
+        flipX: nx > 0.1,
+      };
+    });
+    commitStems(next, true);
+    const name = BOTANICAL_MAP[botanicalId]?.name || '该花材';
+    onNotify?.(`已将 ${targets.length} 枝《${name}》错落拉开（不满意可点上方「撤回」）`);
   };
 
   const toggleSpeciesLeaves = (botanicalId: string, currentlyVisibleLeaves: boolean) => {
@@ -189,54 +414,99 @@ export function BotanicalStage({
       const name = BOTANICAL_MAP[botanicalId]?.name || '该花材';
       onDisablePureBloom?.(`已为《${name}》开启枝叶，自动切回「带叶原枝」模式`);
     }
-    onChangeStems(
-      stems.map((s) => (s.botanicalId === botanicalId ? { ...s, withLeaves: nextLeaf } : s))
+    commitStems(
+      stemsRef.current.map((s) => (s.botanicalId === botanicalId ? { ...s, withLeaves: nextLeaf } : s)),
+      true
     );
   };
 
-  // 真实法式花艺师一键分层匀花（线条枝条 / 多头点缀 / 团块打底 / 焦点主花不对称错落分布）
+  // 全新三套巴黎花艺构图（莫奈圆穹 / 左高右低花园 / 浪漫扇面）+ 同品种强制交错错位 + 随时一键撤回！
   const autoFanBalance = () => {
-    if (stems.length === 0) return;
+    if (stemsRef.current.length === 0) return;
+    const styleDefs = [
+      { name: '莫奈圆穹满束', tiltBias: 0.0, archLift: 0.14, focalSpan: 0.52, midSpan: 0.62, lineSpan: 0.7 },
+      { name: '法式不对称花园', tiltBias: -0.14, archLift: 0.12, focalSpan: 0.56, midSpan: 0.66, lineSpan: 0.74 },
+      { name: '巴黎舒展扇面', tiltBias: 0.12, archLift: 0.09, focalSpan: 0.62, midSpan: 0.7, lineSpan: 0.76 },
+    ];
+    const style = styleDefs[arrangeStyleIdx % styleDefs.length];
+    setArrangeStyleIdx((n) => (n + 1) % styleDefs.length);
+
     const roleGroups: Record<'line' | 'filler' | 'mass' | 'focal', FlowerStemPlacement[]> = {
       line: [],
       filler: [],
       mass: [],
       focal: [],
     };
-    for (const st of stems) {
+    for (const st of stemsRef.current) {
       const role = BOTANICAL_ANATOMY[st.botanicalId]?.floristRole ?? 'focal';
       roleGroups[role].push(st);
     }
 
     const arranged: FlowerStemPlacement[] = [];
-    const distribute = (
-      list: FlowerStemPlacement[],
-      layer: 0 | 1 | 2,
-      span: number,
-      baseY: number,
-      asymShift: number,
-      maxAngle: number
+    const placeArcRing = (
+      rawList: FlowerStemPlacement[],
+      opts: {
+        layers: (0 | 1 | 2)[];
+        span: number;
+        baseY: number;
+        maxAngle: number;
+        phaseShift: number;
+      }
     ) => {
+      const list = interleaveBySpecies(rawList);
       const n = list.length;
+      if (n === 0) return;
       list.forEach((st, idx) => {
-        const ratio = n === 1 ? asymShift : (idx / (n - 1)) * 2 - 1;
-        const x = Math.max(-0.82, Math.min(0.82, ratio * span + asymShift * 0.18));
-        const yStagger = (idx % 2 === 0 ? 0.05 : -0.05) - Math.abs(ratio) * 0.08;
+        const ratio =
+          n === 1
+            ? opts.phaseShift
+            : ((idx + 0.5) / n) * 2 - 1;
+        // 柔和微倾的非对称呼吸偏移，打破死板的对称兵阵
+        const rawX = ratio * opts.span + opts.phaseShift * 0.14 + (idx % 2 === 0 ? -0.03 : 0.03);
+        const x = Math.max(-0.82, Math.min(0.82, rawX));
+        // 真实穹顶弧线：中央隆起、两侧优雅垂落，再叠加高低错落波浪
+        const domeLift = (1 - Math.min(1, ratio * ratio)) * style.archLift;
+        const asymSlope = style.tiltBias * -ratio * 0.18;
+        const staggerY = (idx % 2 === 0 ? 0.045 : -0.045);
+        const y = Math.max(0.36, Math.min(0.96, opts.baseY + domeLift + asymSlope + staggerY));
+        const layer = opts.layers[idx % opts.layers.length];
+        const scale = Number((1.0 + (1 - Math.abs(ratio)) * 0.08 + (idx % 2 === 0 ? 0.02 : -0.02)).toFixed(2));
         arranged.push({
           ...st,
           layer,
           x: Number(x.toFixed(2)),
-          y: Number(Math.max(0.24, Math.min(0.98, baseY + yStagger)).toFixed(2)),
-          angleDeg: Math.round(x * maxAngle),
+          y: Number(y.toFixed(2)),
+          angleDeg: Math.round(x * opts.maxAngle),
+          flipX: x > 0.08,
+          scale,
         });
       });
     };
 
-    distribute(roleGroups.line, 0, 0.72, 0.94, -0.15, 42);
-    distribute(roleGroups.filler, 1, 0.56, 0.8, 0.12, 34);
-    distribute(roleGroups.mass, 1, 0.42, 0.56, -0.18, 22);
-    distribute(roleGroups.focal, 2, 0.36, 0.42, 0.14, 24);
-    onChangeStems(arranged);
+    placeArcRing(roleGroups.line, {
+      layers: [0],
+      span: style.lineSpan,
+      baseY: 0.82,
+      maxAngle: 34,
+      phaseShift: -0.1 + style.tiltBias,
+    });
+    placeArcRing([...roleGroups.mass, ...roleGroups.filler], {
+      layers: [1, 0, 1],
+      span: style.midSpan,
+      baseY: 0.62,
+      maxAngle: 26,
+      phaseShift: 0.08 - style.tiltBias * 0.6,
+    });
+    placeArcRing(roleGroups.focal, {
+      layers: [2, 1, 2],
+      span: style.focalSpan,
+      baseY: 0.42,
+      maxAngle: 22,
+      phaseShift: -0.06 + style.tiltBias * 0.5,
+    });
+
+    commitStems(arranged, true);
+    onNotify?.(`已按「${style.name}」交错重排（再点可换构图，不满意点「撤回」）`);
   };
 
   const previewBackdropStyle = useMemo(() => {
@@ -283,10 +553,25 @@ export function BotanicalStage({
                 type="button"
                 onClick={autoFanBalance}
                 disabled={stems.length === 0}
+                title="智能交错排花（每次点击轮换 3 种法式花束构图，不满意可随时点右侧撤回）"
                 className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#356D65] hover:bg-[#27554E] disabled:opacity-40 text-white text-[11px] font-serif cursor-pointer"
               >
                 <Sparkles className="w-3 h-3" />
                 法式匀花
+              </button>
+              <button
+                type="button"
+                onClick={handleUndo}
+                disabled={undoStack.length === 0}
+                title={
+                  undoStack.length > 0
+                    ? `撤回上一步插花/匀花操作（可连续撤回 ${undoStack.length} 步）`
+                    : '暂无可撤回的操作'
+                }
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#FAF2E4] hover:bg-[#F2E3C6] disabled:opacity-35 text-[#835E24] border border-[#C9A45A]/40 text-[11px] font-serif cursor-pointer"
+              >
+                <Undo2 className="w-3 h-3" />
+                <span>撤回{undoStack.length > 1 ? `(${undoStack.length})` : ''}</span>
               </button>
               {onTogglePureBloom && (
                 <button
@@ -313,7 +598,11 @@ export function BotanicalStage({
               )}
               <button
                 type="button"
-                onClick={() => onChangeStems([])}
+                onClick={() => {
+                  commitStems([], true);
+                  setEditingBotanicalId(null);
+                  setEditingStemUid(null);
+                }}
                 disabled={stems.length === 0}
                 className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white hover:bg-[#F5E6EA] disabled:opacity-40 text-[#8F4D5E] border border-[#C99BA7]/40 text-[11px] font-serif cursor-pointer"
               >
@@ -394,14 +683,14 @@ export function BotanicalStage({
             )}
           </div>
 
-          {/* 当前花束按品种清点与快速微调条（零拖拽卡顿！） */}
+          {/* 当前花束按品种清点与单枝精准调位条（零拖拽卡顿！） */}
           <div className="mt-3 pt-2.5 border-t border-[#5C8A82]/16">
             <div className="flex items-center justify-between gap-2 mb-2">
               <span className="text-[11px] font-serif font-semibold text-[#1D3A37]">
                 当前已插花材（{groupedStems.length} 种 · 共 {stems.length} 枝）
               </span>
               <span className="text-[10px] text-[#5F8881]">
-                可按花种直接增减枝数或切带叶状态
+                轻点花名可单独调整每枝左右/高低/前后位置
               </span>
             </div>
 
@@ -410,73 +699,270 @@ export function BotanicalStage({
                 尚未插入花材，在右侧花材图鉴中轻点任意花枝即可开始配花。
               </p>
             ) : (
-              <div className="flex flex-wrap gap-1.5 max-h-[126px] overflow-y-auto pr-0.5">
-                {groupedStems.map((g) => {
-                  const visibleHasLeaves = g.leafCount > 0 && !pureBloomMode;
-                  return (
-                    <div
-                      key={g.botanicalId}
-                      className="inline-flex items-center gap-1.5 pl-2 pr-1.5 py-1 rounded-full bg-white/92 border border-[#5C8A82]/24 text-[11px] text-[#1D3A37]"
-                    >
-                      <span
-                        className="w-2 h-2 rounded-full shrink-0 border border-black/10"
-                        style={{ backgroundColor: g.meta.primaryHex }}
-                      />
-                      <span className="font-serif font-medium whitespace-nowrap">
-                        {g.meta.name}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => toggleSpeciesLeaves(g.botanicalId, visibleHasLeaves)}
-                        title={
-                          visibleHasLeaves
-                            ? '当前带叶，点击切换为去叶净茎'
-                            : '当前无叶，点击恢复带叶显示'
-                        }
-                        className={`px-1 py-0.5 rounded-full text-[9.5px] cursor-pointer transition-colors ${
-                          visibleHasLeaves
-                            ? 'bg-[#E7F4F0] text-[#2F635B]'
-                            : 'bg-[#F6EBF0] text-[#945368]'
+              <>
+                <div className="flex flex-wrap gap-1.5 max-h-[126px] overflow-y-auto pr-0.5">
+                  {groupedStems.map((g) => {
+                    const visibleHasLeaves = g.leafCount > 0 && !pureBloomMode;
+                    const isEditingThis = editingBotanicalId === g.botanicalId;
+                    return (
+                      <div
+                        key={g.botanicalId}
+                        className={`inline-flex items-center gap-1.5 pl-2 pr-1.5 py-1 rounded-full border text-[11px] text-[#1D3A37] transition-colors ${
+                          isEditingThis
+                            ? 'bg-[#E3F3EE] border-[#356D65] shadow-2xs'
+                            : 'bg-white/92 border-[#5C8A82]/24'
                         }`}
                       >
-                        {visibleHasLeaves ? '叶' : '纯'}
-                      </button>
-                      {onInspectSoloFlower && (
                         <button
                           type="button"
-                          onClick={() => onInspectSoloFlower(g.botanicalId)}
-                          title={`360° 单独鉴赏「${g.meta.name}」`}
-                          aria-label={`单独鉴赏${g.meta.name}`}
-                          className="w-5 h-5 rounded-full hover:bg-[#EBF5F2] text-[#4C7A72] flex items-center justify-center cursor-pointer"
+                          onClick={() => {
+                            if (isEditingThis) {
+                              setEditingBotanicalId(null);
+                              setEditingStemUid(null);
+                            } else {
+                              setEditingBotanicalId(g.botanicalId);
+                              const first = stems.find((s) => s.botanicalId === g.botanicalId);
+                              setEditingStemUid(first?.uid || null);
+                            }
+                          }}
+                          title={`调整《${g.meta.name}》在花盒中的位置`}
+                          className="inline-flex items-center gap-1.5 cursor-pointer hover:text-[#285B54]"
                         >
-                          <Eye className="w-3 h-3" />
+                          <span
+                            className="w-2 h-2 rounded-full shrink-0 border border-black/10"
+                            style={{ backgroundColor: g.meta.primaryHex }}
+                          />
+                          <span className="font-serif font-medium whitespace-nowrap">
+                            {g.meta.name}
+                          </span>
+                          <MapPin
+                            className={`w-3 h-3 shrink-0 ${
+                              isEditingThis ? 'text-[#285B54]' : 'text-[#6A948D]'
+                            }`}
+                          />
                         </button>
+                        <button
+                          type="button"
+                          onClick={() => toggleSpeciesLeaves(g.botanicalId, visibleHasLeaves)}
+                          title={
+                            visibleHasLeaves
+                              ? '当前带叶，点击切换为去叶净茎'
+                              : '当前无叶，点击恢复带叶显示'
+                          }
+                          className={`px-1 py-0.5 rounded-full text-[9.5px] cursor-pointer transition-colors ${
+                            visibleHasLeaves
+                              ? 'bg-[#E7F4F0] text-[#2F635B]'
+                              : 'bg-[#F6EBF0] text-[#945368]'
+                          }`}
+                        >
+                          {visibleHasLeaves ? '叶' : '纯'}
+                        </button>
+                        {onInspectSoloFlower && (
+                          <button
+                            type="button"
+                            onClick={() => onInspectSoloFlower(g.botanicalId)}
+                            title={`360° 单独鉴赏「${g.meta.name}」`}
+                            aria-label={`单独鉴赏${g.meta.name}`}
+                            className="w-5 h-5 rounded-full hover:bg-[#EBF5F2] text-[#4C7A72] flex items-center justify-center cursor-pointer"
+                          >
+                            <Eye className="w-3 h-3" />
+                          </button>
+                        )}
+                        <div className="inline-flex items-center rounded-full bg-[#EFF7F4] border border-[#5C8A82]/20">
+                          <button
+                            type="button"
+                            onClick={() => removeOneBotanical(g.botanicalId)}
+                            aria-label={`减少一枝${g.meta.name}`}
+                            className="w-5 h-5 flex items-center justify-center text-[#356D65] hover:bg-[#DCEEE8] rounded-l-full cursor-pointer"
+                          >
+                            <Minus className="w-2.5 h-2.5" />
+                          </button>
+                          <span className="px-1.5 text-[10.5px] font-medium tabular-nums text-[#1D3A37]">
+                            {g.count}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => addBotanical(g.botanicalId)}
+                            aria-label={`增加一枝${g.meta.name}`}
+                            className="w-5 h-5 flex items-center justify-center text-[#356D65] hover:bg-[#DCEEE8] rounded-r-full cursor-pointer"
+                          >
+                            <Plus className="w-2.5 h-2.5" />
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {/* 单枝花位精准微调面板（轻点任意花名展开，支持逐枝调左右/高低/前后层与一键错开同类） */}
+                {(() => {
+                  if (!editingBotanicalId) return null;
+                  const sameStems = stems.filter((s) => s.botanicalId === editingBotanicalId);
+                  if (sameStems.length === 0) return null;
+                  const activeStem =
+                    sameStems.find((s) => s.uid === editingStemUid) || sameStems[0];
+                  const meta = BOTANICAL_MAP[editingBotanicalId];
+                  return (
+                    <div className="mt-2.5 rounded-xl bg-[#F4FAF8] border border-[#4E847B]/30 p-3 space-y-2.5">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-1.5 text-xs font-serif font-semibold text-[#1D3A37]">
+                          <MapPin className="w-3.5 h-3.5 text-[#356D65]" />
+                          <span>调整《{meta?.name}》花位</span>
+                          <span className="text-[10.5px] font-normal text-[#567E77]">
+                            （{describeStemPosition(activeStem)}）
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-1.5">
+                          {sameStems.length >= 2 && (
+                            <button
+                              type="button"
+                              onClick={() => staggerSameSpecies(editingBotanicalId)}
+                              className="px-2 py-0.5 rounded-full bg-[#356D65] hover:bg-[#27554E] text-white text-[10px] font-serif cursor-pointer"
+                            >
+                              一键错开这 {sameStems.length} 枝
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => removeStemByUid(activeStem.uid)}
+                            className="px-2 py-0.5 rounded-full bg-white hover:bg-[#F5E6EA] text-[#8F4D5E] border border-[#C99BA7]/40 text-[10px] font-serif cursor-pointer"
+                          >
+                            删此枝
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditingBotanicalId(null);
+                              setEditingStemUid(null);
+                            }}
+                            aria-label="收起调位面板"
+                            className="w-5 h-5 rounded-full hover:bg-[#E2F1EC] text-[#48756E] flex items-center justify-center cursor-pointer"
+                          >
+                            <X className="w-3 h-3" />
+                          </button>
+                        </div>
+                      </div>
+
+                      {sameStems.length > 1 && (
+                        <div className="flex flex-wrap gap-1">
+                          {sameStems.map((st, idx) => (
+                            <button
+                              key={st.uid}
+                              type="button"
+                              onClick={() => setEditingStemUid(st.uid)}
+                              className={`px-2 py-0.5 rounded-full text-[10.5px] font-serif border cursor-pointer transition-colors ${
+                                activeStem.uid === st.uid
+                                  ? 'bg-[#356D65] text-white border-[#356D65]'
+                                  : 'bg-white text-[#35635C] border-[#5C8A82]/25 hover:bg-[#E7F4F0]'
+                              }`}
+                            >
+                              第 {idx + 1} 枝 · {describeStemPosition(st)}
+                            </button>
+                          ))}
+                        </div>
                       )}
-                      <div className="inline-flex items-center rounded-full bg-[#EFF7F4] border border-[#5C8A82]/20">
-                        <button
-                          type="button"
-                          onClick={() => removeOneBotanical(g.botanicalId)}
-                          aria-label={`减少一枝${g.meta.name}`}
-                          className="w-5 h-5 flex items-center justify-center text-[#356D65] hover:bg-[#DCEEE8] rounded-l-full cursor-pointer"
-                        >
-                          <Minus className="w-2.5 h-2.5" />
-                        </button>
-                        <span className="px-1.5 text-[10.5px] font-medium tabular-nums text-[#1D3A37]">
-                          {g.count}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => addBotanical(g.botanicalId)}
-                          aria-label={`增加一枝${g.meta.name}`}
-                          className="w-5 h-5 flex items-center justify-center text-[#356D65] hover:bg-[#DCEEE8] rounded-r-full cursor-pointer"
-                        >
-                          <Plus className="w-2.5 h-2.5" />
-                        </button>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-[11px]">
+                        <div className="space-y-1">
+                          <div className="flex items-center justify-between text-[#466E68]">
+                            <span>左右方位</span>
+                            <div className="flex gap-1">
+                              {(
+                                [
+                                  [-0.64, '左'],
+                                  [-0.32, '偏左'],
+                                  [0, '中'],
+                                  [0.32, '偏右'],
+                                  [0.64, '右'],
+                                ] as const
+                              ).map(([val, lbl]) => (
+                                <button
+                                  key={lbl}
+                                  type="button"
+                                  onClick={() => updateStemPosition(activeStem.uid, { x: val }, true)}
+                                  className={`px-1.5 py-0.5 rounded-full text-[10px] cursor-pointer ${
+                                    Math.abs(activeStem.x - val) < 0.14
+                                      ? 'bg-[#356D65] text-white'
+                                      : 'bg-white text-[#3B6660] border border-[#5C8A82]/20'
+                                  }`}
+                                >
+                                  {lbl}
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+                          <input
+                            type="range"
+                            min={-82}
+                            max={82}
+                            value={Math.round(activeStem.x * 100)}
+                            onPointerDown={() => {
+                              sliderUndoArmedRef.current = true;
+                            }}
+                            onChange={(e) => {
+                              const shouldRecord = sliderUndoArmedRef.current;
+                              sliderUndoArmedRef.current = false;
+                              updateStemPosition(
+                                activeStem.uid,
+                                { x: Number(e.target.value) / 100 },
+                                shouldRecord
+                              );
+                            }}
+                            className="w-full monet-slider"
+                          />
+                        </div>
+
+                        <div className="space-y-1">
+                          <div className="flex items-center justify-between text-[#466E68]">
+                            <span>高低与前后排</span>
+                            <div className="flex gap-1">
+                              {(
+                                [
+                                  [0, '后排'],
+                                  [1, '中排'],
+                                  [2, '前排'],
+                                ] as const
+                              ).map(([lv, lbl]) => (
+                                <button
+                                  key={lv}
+                                  type="button"
+                                  onClick={() => updateStemPosition(activeStem.uid, { layer: lv }, true)}
+                                  className={`px-1.5 py-0.5 rounded-full text-[10px] cursor-pointer ${
+                                    activeStem.layer === lv
+                                      ? 'bg-[#356D65] text-white'
+                                      : 'bg-white text-[#3B6660] border border-[#5C8A82]/20'
+                                  }`}
+                                >
+                                  {lbl}
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+                          <input
+                            type="range"
+                            min={34}
+                            max={96}
+                            value={Math.round(activeStem.y * 100)}
+                            onPointerDown={() => {
+                              sliderUndoArmedRef.current = true;
+                            }}
+                            onChange={(e) => {
+                              const shouldRecord = sliderUndoArmedRef.current;
+                              sliderUndoArmedRef.current = false;
+                              updateStemPosition(
+                                activeStem.uid,
+                                { y: Number(e.target.value) / 100 },
+                                shouldRecord
+                              );
+                            }}
+                            className="w-full monet-slider"
+                          />
+                        </div>
                       </div>
                     </div>
                   );
-                })}
-              </div>
+                })()}
+              </>
             )}
           </div>
         </div>
@@ -639,6 +1125,37 @@ export function BotanicalStage({
               新枝无叶
             </button>
           </div>
+        </div>
+
+        {/* 新插花枝落位选择条（默认「自动错开」保证同类花远离不扎堆，也可手动指定左/中/右/前/后） */}
+        <div className="flex flex-wrap items-center gap-1 mb-3 px-2.5 py-1.5 rounded-xl bg-[#F2F9F6] border border-[#5C8A82]/18 text-[10.5px]">
+          <span className="inline-flex items-center gap-1 font-serif font-semibold text-[#3B6660] mr-0.5 shrink-0">
+            <MapPin className="w-3 h-3 text-[#447C73]" />
+            新花落位
+          </span>
+          {(
+            [
+              ['auto', '自动错开'],
+              ['left', '左侧'],
+              ['center', '居中'],
+              ['right', '右侧'],
+              ['front', '前排'],
+              ['back', '后排'],
+            ] as const
+          ).map(([zKey, zLabel]) => (
+            <button
+              key={zKey}
+              type="button"
+              onClick={() => setPlacementZone(zKey)}
+              className={`px-2 py-0.5 rounded-full font-serif transition-colors cursor-pointer whitespace-nowrap ${
+                placementZone === zKey
+                  ? 'bg-[#356D65] text-white font-medium shadow-2xs'
+                  : 'bg-white text-[#3B6660] border border-[#5C8A82]/20 hover:bg-[#E4F3EE]'
+              }`}
+            >
+              {zLabel}
+            </button>
+          ))}
         </div>
 
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-2 gap-2 max-h-[380px] sm:max-h-[470px] overflow-y-auto overscroll-contain pr-1">

@@ -2866,6 +2866,7 @@ export function App() {
                     setSoloFlowerId(botanicalId);
                     setSoloFlowerOpen(true);
                   }}
+                  onNotify={showToast}
                 />
               </div>
             </motion.div>
@@ -2939,21 +2940,30 @@ export function App() {
           setActivePresetId('');
           setIsCustomBouquet(true);
           setHasCustomized(true);
-          const spreadX = (Math.random() - 0.5) * 0.9;
-          const baseY = meta.category === 'foliage' ? 0.88 : meta.category === 'accent' ? 0.72 : 0.48;
-          setStems((prev) => [
-            ...prev,
-            {
-              uid: `st_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 5)}`,
-              botanicalId,
-              x: Number(spreadX.toFixed(2)),
-              y: Number(baseY.toFixed(2)),
-              layer: meta.defaultLayer,
-              angleDeg: Math.round(spreadX * 24),
-              scale: 1,
-              withLeaves: isPureFoliage ? true : withLeaves,
-            },
-          ]);
+          setStems((prev) => {
+            const same = prev.filter((s) => s.botanicalId === botanicalId);
+            const avgX =
+              same.length > 0 ? same.reduce((acc, s) => acc + s.x, 0) / same.length : 0;
+            const side = same.length === 0 ? (prev.length % 2 === 0 ? -1 : 1) : avgX >= 0 ? -1 : 1;
+            const spreadX = side * (0.26 + (same.length % 3) * 0.14);
+            const baseY =
+              (meta.category === 'foliage' ? 0.86 : meta.category === 'accent' ? 0.72 : 0.46) +
+              (same.length % 2 === 0 ? 0.04 : -0.05);
+            return [
+              ...prev,
+              {
+                uid: `st_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 5)}`,
+                botanicalId,
+                x: Number(Math.max(-0.82, Math.min(0.82, spreadX)).toFixed(2)),
+                y: Number(Math.max(0.34, Math.min(0.96, baseY)).toFixed(2)),
+                layer: meta.defaultLayer,
+                angleDeg: Math.round(spreadX * 24),
+                scale: 1,
+                flipX: spreadX > 0.1,
+                withLeaves: isPureFoliage ? true : withLeaves,
+              },
+            ];
+          });
           showToast(
             needRestoreLeaves
               ? `已采摘《${meta.name}》插进花匣，并自动切回「带叶原枝」完整呈现枝叶`
