@@ -1828,35 +1828,37 @@ export class PapierFlora3DController {
           : (isWaxCharm ? 1 : -1) * (orderIdx % 2 === 0 ? 1 : -1);
         const tierBump = Math.floor(orderIdx / 2) * 0.14;
 
+        // 杆必须直立落在容器内腔、零穿壁：收窄层深 + 收小三种倾角。
+        // 这样插签不穿壁 -> 无需逐顶点收壁 -> 杆不被拉弯、飘带/花笺不变形。
         if (isRoundHatbox) {
           spiralWaistX = side * (isWaxCharm ? 0.27 : 0.26) * hatScale;
-          layerZ = (isWaxCharm ? 0.41 : 0.42) * hatScale;
-          rotX = isWaxCharm ? 0.16 : 0.22;
-          rotY = -side * 0.24;
-          rotZ = -side * (isWaxCharm ? 0.10 : 0.12);
+          layerZ = (isWaxCharm ? 0.30 : 0.31) * hatScale;
+          rotX = isWaxCharm ? 0.08 : 0.10;
+          rotY = -side * 0.12;
+          rotZ = -side * (isWaxCharm ? 0.06 : 0.07);
           desiredHeadY = vesselRimY + (isWaxCharm ? 0.42 : 0.26) * hatScaleY + tierBump;
         } else if (isFloralBag) {
           // 落于手提花袋正面双提手内侧开阔领口，正面直视零遮挡
           spiralWaistX = side * 0.19 * bagScaleX;
-          layerZ = 0.23 * bagScaleZ;
-          rotX = isWaxCharm ? 0.11 : 0.16;
-          rotY = -side * 0.14;
-          rotZ = -side * 0.08;
+          layerZ = 0.18 * bagScaleZ;
+          rotX = isWaxCharm ? 0.06 : 0.09;
+          rotY = -side * 0.08;
+          rotZ = -side * 0.05;
           desiredHeadY = vesselRimY + (isWaxCharm ? 0.34 : 0.22) * bagScaleY + tierBump;
         } else if (isBouquetNuage) {
           spiralWaistX = side * 0.19 * wrapScaleX;
-          layerZ = 0.22 * wrapScaleZ;
-          rotX = isWaxCharm ? 0.18 : 0.24;
-          rotY = -side * 0.20;
-          rotZ = -side * 0.14;
+          layerZ = 0.16 * wrapScaleZ;
+          rotX = isWaxCharm ? 0.09 : 0.12;
+          rotY = -side * 0.10;
+          rotZ = -side * 0.07;
           desiredHeadY = vesselRimY + (isWaxCharm ? 0.40 : 0.25) * wrapScaleY + tierBump;
         } else {
           // 立体绽放花信卡
           spiralWaistX = side * 0.21 * cardScaleX;
-          layerZ = zOffsetBase + 0.18 * cardScaleZ;
-          rotX = isWaxCharm ? 0.15 : 0.20;
-          rotY = -side * 0.16;
-          rotZ = -side * 0.10;
+          layerZ = zOffsetBase + 0.12 * cardScaleZ;
+          rotX = isWaxCharm ? 0.08 : 0.10;
+          rotY = -side * 0.08;
+          rotZ = -side * 0.06;
           desiredHeadY = vesselRimY + (isWaxCharm ? 0.38 : 0.24) * cardScaleY + tierBump;
         }
       } else if (isGoldenWheat) {
@@ -2340,6 +2342,12 @@ export class PapierFlora3DController {
         const origGeo = mesh.geometry;
         const origPos = origGeo?.attributes?.position;
         if (!origPos || origPos.count === 0) return;
+        // 高定配饰（丝绒缎带插签 / 火漆花语小挂牌）整体跳过逐顶点收壁：
+        // 逐顶点收壁会把相邻顶点各自拉向不同目标——既把细长金属杆拉弯，又把飘带/花笺
+        // 薄片拉扯成畸形细条。配饰已在上方的专属定位中做到杆直立落在盒内腔、零穿壁，
+        // 无需此处兜底。原位不动、不做位移，避免推进花束与其他花穿插。
+        if (item.isShowcaseCharm) return;
+        const wallClampEnabled = checkSideWall;
 
         // 先快速扫描该子网格是否存在探底或刺出内壁的顶点；无越界则零克隆零开销！
         let needsClamp = false;
@@ -2349,7 +2357,7 @@ export class PapierFlora3DController {
             needsClamp = true;
             break;
           }
-          if (checkSideWall && vWorld.y <= vesselRimY + 0.01) {
+          if (wallClampEnabled && vWorld.y <= vesselRimY + 0.01) {
             const hit = testVesselWall(vWorld.x, vWorld.y, vWorld.z, 0.022);
             if (hit.violated) {
               needsClamp = true;
@@ -2378,7 +2386,7 @@ export class PapierFlora3DController {
             }
             mod = true;
           }
-          if (checkSideWall && vWorld.y < rimSoftTop) {
+          if (wallClampEnabled && vWorld.y < rimSoftTop) {
             const hit = testVesselWall(vWorld.x, vWorld.y, vWorld.z, 0.024);
             if (hit.violated) {
               const rawW = Math.max(0, Math.min(1, (rimSoftTop - vWorld.y) / rimSoftSpan));

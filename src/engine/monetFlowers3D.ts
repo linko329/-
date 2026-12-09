@@ -3924,14 +3924,16 @@ export function buildMonet3DFlower(
         roughness: 0.30,
         metalness: 0.72,
       });
+      // 插签杆顶端收进蝴蝶结结心内部（终点 0.93h < 结心 0.96h），避免杆尖从蝴蝶结上方穿出。
       const stemCurve = new THREE.CatmullRomCurve3([
         new THREE.Vector3(0, 0, 0),
         new THREE.Vector3(0.012, h * 0.52, 0.012),
-        new THREE.Vector3(0.0, h, 0.02),
+        new THREE.Vector3(0.0, h * 0.93, 0.02),
       ]);
       root.add(createTaperedBranchMesh(stemCurve, 0.012, 0.0085, brassMat, 10, 8));
 
-      const top = stemCurve.getPoint(0.96);
+      // 蝴蝶结仍在原高度 0.96h，结心盖住略低的杆顶，视觉高度不变。
+      const top = new THREE.Vector3(0, h * 0.96, 0.02);
       const bow = new THREE.Group();
       bow.position.copy(top);
 
