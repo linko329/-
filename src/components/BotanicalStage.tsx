@@ -94,6 +94,9 @@ export function BotanicalStage({
   const [editingBotanicalId, setEditingBotanicalId] = useState<string | null>(null);
   const [editingStemUid, setEditingStemUid] = useState<string | null>(null);
   const [lastTouchedStemUid, setLastTouchedStemUid] = useState<string | null>(null);
+  /** 刚点过的方位按钮：短暂点亮一下作为「已执行」反馈，随后自动熄灭 */
+  const [flashZone, setFlashZone] = useState<PlacementZone | null>(null);
+  const flashTimerRef = useRef<number | null>(null);
   const preview3DRef = useRef<FoldStage3DHandle | null>(null);
   const stemsRef = useRef<FlowerStemPlacement[]>(stems);
   const sliderUndoArmedRef = useRef<boolean>(false);
@@ -119,6 +122,30 @@ export function BotanicalStage({
     onChangeStems(prevSnapshot);
     onNotify?.('已撤回上一步插花操作');
   };
+
+  /** 点方位按钮后闪一下：先熄灭再点亮，保证连点同一个按钮也能看到反馈 */
+  const triggerZoneFlash = (zone: PlacementZone) => {
+    if (flashTimerRef.current !== null) {
+      window.clearTimeout(flashTimerRef.current);
+      flashTimerRef.current = null;
+    }
+    setFlashZone(null);
+    window.requestAnimationFrame(() => {
+      setFlashZone(zone);
+      flashTimerRef.current = window.setTimeout(() => {
+        setFlashZone(null);
+        flashTimerRef.current = null;
+      }, 620);
+    });
+  };
+
+  useEffect(() => {
+    return () => {
+      if (flashTimerRef.current !== null) {
+        window.clearTimeout(flashTimerRef.current);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     if (pureBloomMode) {
@@ -339,6 +366,7 @@ export function BotanicalStage({
         return;
       }
       staggerSameSpecies(targetStem.botanicalId);
+      triggerZoneFlash(zone);
       return;
     }
 
@@ -353,6 +381,7 @@ export function BotanicalStage({
         ? { layer: 2, y: Math.min(targetStem.y, 0.46) }
         : { layer: 0, y: Math.max(targetStem.y, 0.92) };
     updateStemPosition(targetStem.uid, patch, true);
+    triggerZoneFlash(zone);
     onNotify?.(`已把《${name}》移到「${zLabel}」（不满意可点「撤回」）`);
   };
 
@@ -1194,6 +1223,14 @@ export function BotanicalStage({
             : null;
           return (
             <div className="mb-3 px-2.5 py-2 rounded-xl bg-[#F2F9F6] border border-[#5C8A82]/22 space-y-1.5 text-[10.5px]">
+              <style>{`
+@keyframes pfZoneFlash {
+  0% { transform: scale(1); box-shadow: 0 0 0 0 rgba(53, 109, 101, 0.55); }
+  30% { transform: scale(1.09); box-shadow: 0 0 0 6px rgba(53, 109, 101, 0); }
+  100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(53, 109, 101, 0); }
+}
+.pf-zone-flash { animation: pfZoneFlash 620ms cubic-bezier(0.22, 1, 0.36, 1); }
+`}</style>
               <div className="flex flex-wrap items-center justify-between gap-1">
                 <span className="inline-flex items-center gap-1 font-serif font-semibold text-[#2A5851]">
                   <MapPin className="w-3 h-3 text-[#356D65]" />
@@ -1213,24 +1250,16 @@ export function BotanicalStage({
                     ['back', '后排'],
                   ] as const
                 ).map(([zKey, zLabel]) => {
-                  // 高亮 = 这枝花当前实际所在的方位（自动错开是动作而非状态，不高亮）
-                  const isCurrent = (() => {
-                    if (!activeTargetStem || zKey === 'auto') return false;
-                    const st = activeTargetStem;
-                    if (zKey === 'left') return st.x <= -0.45;
-                    if (zKey === 'right') return st.x >= 0.45;
-                    if (zKey === 'center') return Math.abs(st.x) < 0.14;
-                    if (zKey === 'front') return st.layer === 2;
-                    return st.layer === 0;
-                  })();
+                  // 这排按钮是「动作」而非「状态」：不做常驻高亮，只在点下的瞬间闪一下作为已执行反馈
+                  const isFlashing = flashZone === zKey;
                   return (
                     <button
                       key={zKey}
                       type="button"
                       onClick={() => handleSelectPlacementZone(zKey, zLabel)}
-                      className={`px-2.5 py-0.5 rounded-full font-serif transition-colors cursor-pointer whitespace-nowrap ${
-                        isCurrent
-                          ? 'bg-[#356D65] text-white font-medium shadow-2xs'
+                      className={`px-2.5 py-0.5 rounded-full font-serif transition-colors duration-150 cursor-pointer whitespace-nowrap ${
+                        isFlashing
+                          ? 'bg-[#356D65] text-white font-medium border border-[#356D65] pf-zone-flash'
                           : 'bg-white text-[#3B6660] border border-[#5C8A82]/22 hover:bg-[#E4F3EE]'
                       }`}
                     >
