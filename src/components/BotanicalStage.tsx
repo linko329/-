@@ -96,7 +96,10 @@ export function BotanicalStage({
   const [lastTouchedStemUid, setLastTouchedStemUid] = useState<string | null>(null);
   /** 刚点过的方位按钮：短暂点亮一下作为「已执行」反馈，随后自动熄灭 */
   const [flashZone, setFlashZone] = useState<PlacementZone | null>(null);
+  /** 交替 a/b 两个动画类名，让连点同一按钮时浏览器也重播动画 */
+  const [flashAlt, setFlashAlt] = useState<0 | 1>(0);
   const flashTimerRef = useRef<number | null>(null);
+  const flashTokenRef = useRef<number>(0);
   const preview3DRef = useRef<FoldStage3DHandle | null>(null);
   const stemsRef = useRef<FlowerStemPlacement[]>(stems);
   const sliderUndoArmedRef = useRef<boolean>(false);
@@ -123,20 +126,24 @@ export function BotanicalStage({
     onNotify?.('已撤回上一步插花操作');
   };
 
-  /** 点方位按钮后闪一下：先熄灭再点亮，保证连点同一个按钮也能看到反馈 */
+  /**
+   * 点方位按钮后闪一下。
+   * 不用 requestAnimationFrame：页面切到后台/不可见时 rAF 不触发，会导致「旧定时器已清、新点亮永不执行」而永久卡在高亮。
+   * 改为直接点亮 + token 保护定时器；连点同一按钮时交替 a/b 两个动画类名，强制浏览器重播动画。
+   */
   const triggerZoneFlash = (zone: PlacementZone) => {
+    const token = ++flashTokenRef.current;
+    setFlashZone(zone);
+    setFlashAlt((n) => (n === 0 ? 1 : 0));
     if (flashTimerRef.current !== null) {
       window.clearTimeout(flashTimerRef.current);
-      flashTimerRef.current = null;
     }
-    setFlashZone(null);
-    window.requestAnimationFrame(() => {
-      setFlashZone(zone);
-      flashTimerRef.current = window.setTimeout(() => {
+    flashTimerRef.current = window.setTimeout(() => {
+      if (flashTokenRef.current === token) {
         setFlashZone(null);
-        flashTimerRef.current = null;
-      }, 620);
-    });
+      }
+      flashTimerRef.current = null;
+    }, 620);
   };
 
   useEffect(() => {
@@ -1229,17 +1236,24 @@ export function BotanicalStage({
   30% { transform: scale(1.09); box-shadow: 0 0 0 6px rgba(53, 109, 101, 0); }
   100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(53, 109, 101, 0); }
 }
-.pf-zone-flash { animation: pfZoneFlash 620ms cubic-bezier(0.22, 1, 0.36, 1); }
+.pf-zone-flash-a { animation: pfZoneFlash 620ms cubic-bezier(0.22, 1, 0.36, 1); }
+.pf-zone-flash-b { animation: pfZoneFlash 620ms cubic-bezier(0.22, 1, 0.36, 1); }
+/* 闪烁期间接管 transform，避免与全局 button:active 的 scale(0.97) 抢同一属性造成抖动 */
+.pf-zone-flash-a:active, .pf-zone-flash-b:active { transform: none; }
+@media (prefers-reduced-motion: reduce) {
+  .pf-zone-flash-a, .pf-zone-flash-b { animation: none; }
+}
 `}</style>
               <div className="flex flex-wrap items-center justify-between gap-1">
                 <span className="inline-flex items-center gap-1 font-serif font-semibold text-[#2A5851]">
-                  <MapPin className="w-3 h-3 text-[#356D65]" />
+                  <MapPin className="w-3 h-3 text-[#356D65] shrink-0" />
                   {activeTargetName
                     ? `挪动《${activeTargetName}》这一枝`
                     : '先插一枝花，再点按钮挪动它'}
                 </span>
               </div>
-              <div className="flex flex-wrap items-center gap-1">
+              {/* 手机上把按钮加高、间距拉开到手指按得准（≥34px 高），桌面保持原有紧凑尺寸 */}
+              <div className="flex flex-wrap items-center gap-1.5 sm:gap-1">
                 {(
                   [
                     ['auto', '自动错开'],
@@ -1257,9 +1271,11 @@ export function BotanicalStage({
                       key={zKey}
                       type="button"
                       onClick={() => handleSelectPlacementZone(zKey, zLabel)}
-                      className={`px-2.5 py-0.5 rounded-full font-serif transition-colors duration-150 cursor-pointer whitespace-nowrap ${
+                      className={`px-2 sm:px-2.5 py-2 sm:py-0.5 rounded-full font-serif transition-colors duration-150 cursor-pointer whitespace-nowrap ${
                         isFlashing
-                          ? 'bg-[#356D65] text-white font-medium border border-[#356D65] pf-zone-flash'
+                          ? `bg-[#356D65] text-white font-medium border border-[#356D65] ${
+                              flashAlt === 0 ? 'pf-zone-flash-a' : 'pf-zone-flash-b'
+                            }`
                           : 'bg-white text-[#3B6660] border border-[#5C8A82]/22 hover:bg-[#E4F3EE]'
                       }`}
                     >
