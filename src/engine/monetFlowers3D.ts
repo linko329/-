@@ -4210,22 +4210,7 @@ export function buildMonet3DFlower(
 
       cardGroup.add(sealGroup);
       root.add(cardGroup);
-
-      if (withLeaves) {
-        const tinyGeo = getSculptedPetalGeometry({
-          width: 0.068,
-          length: 0.15,
-          tipStyle: 'pointed',
-          cupDepth: 0.014,
-          uSegs: 5,
-          vSegs: 6,
-        });
-        const tinyMat = getMonetMaterial('#5a897a', '#92beae', '#355c50', '#6d9da0', { mode: 'leaf' });
-        const lf = new THREE.Mesh(tinyGeo, tinyMat);
-        lf.position.copy(cardCenter).add(new THREE.Vector3(-0.12, -0.15, -0.018));
-        lf.rotation.set(-0.25, -0.45, 0.58);
-        root.add(lf);
-      }
+      // 已移除挂牌杆上的装饰小叶（视觉多余，且易与花笺/雪梨纸交叠）。
       break;
     }
 
