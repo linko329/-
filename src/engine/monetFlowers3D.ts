@@ -2183,6 +2183,23 @@ export function buildCoutureSilkBow3D(
     if (mesh.name.includes('Sash')) {
       mesh.visible = includeSash;
     }
+    // 燕尾飘带做成左右不等长的不规则造型：把 -X 一侧（穿过雪梨纸的那条）沿 Y 收短，
+    // 让短边不垂到盒口雪梨纸外侧，避免穿出白纸；+X 侧保持原长形成层次。
+    if (mesh.name === 'Bow_Tails' && mesh.geometry) {
+      const g = mesh.geometry.clone();
+      const p = g.attributes.position;
+      for (let i = 0; i < p.count; i++) {
+        const x = p.getX(i);
+        const y = p.getY(i);
+        if (x < 0 && y < -0.018) {
+          // -X 侧飘带：越靠下收得越多，长度约为原来的 55%，末端呈斜切不规则感
+          p.setY(i, -0.018 + (y + 0.018) * 0.55 + Math.abs(x) * 0.12);
+        }
+      }
+      p.needsUpdate = true;
+      g.computeVertexNormals();
+      mesh.geometry = g;
+    }
     if (mesh.isMesh) {
       mesh.material = silkMat;
       mesh.castShadow = true;
@@ -4009,24 +4026,7 @@ export function buildMonet3DFlower(
       bow.add(pearl);
 
       root.add(bow);
-
-      if (withLeaves) {
-        const tinyGeo = getSculptedPetalGeometry({
-          width: 0.078,
-          length: 0.15,
-          tipStyle: 'rounded',
-          cupDepth: 0.016,
-          uSegs: 5,
-          vSegs: 6,
-        });
-        const tinyMat = getMonetMaterial('#649183', '#9bc2b6', '#3d665b', '#74a2a6', { mode: 'leaf' });
-        for (const side of [-1, 1]) {
-          const lf = new THREE.Mesh(tinyGeo, tinyMat);
-          lf.position.copy(top).add(new THREE.Vector3(side * 0.05, -0.07, -0.035));
-          lf.rotation.set(-0.35, side * 0.75, side * -0.68);
-          root.add(lf);
-        }
-      }
+      // 已移除杆顶两片装饰小叶（视觉多余，且易与飘带/雪梨纸交叠）。
       break;
     }
 
