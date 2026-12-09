@@ -2183,16 +2183,17 @@ export function buildCoutureSilkBow3D(
     if (mesh.name.includes('Sash')) {
       mesh.visible = includeSash;
     }
-    // 燕尾飘带做成左右不等长的不规则造型：把 -X 一侧（穿过雪梨纸的那条）沿 Y 收短，
-    // 让短边不垂到盒口雪梨纸外侧，避免穿出白纸；+X 侧保持原长形成层次。
+    // 燕尾飘带做成不规则造型：左右两条燕尾（-X 与 +X）都沿 Y 收短，
+    // 这样花枝挪到左侧或右侧时，任一侧的飘带都不会垂到盒口外穿出雪梨纸。
+    // Math.abs(x) 项让越靠外的顶点末端抬得越高，保留斜切的不规则层次感。
     if (mesh.name === 'Bow_Tails' && mesh.geometry) {
       const g = mesh.geometry.clone();
       const p = g.attributes.position;
       for (let i = 0; i < p.count; i++) {
         const x = p.getX(i);
         const y = p.getY(i);
-        if (x < 0 && y < -0.018) {
-          // -X 侧飘带：越靠下收得越多，长度约为原来的 55%，末端呈斜切不规则感
+        if (y < -0.018) {
+          // 两侧燕尾：越靠下收得越多，长度约为原来的 55%，末端呈斜切不规则感
           p.setY(i, -0.018 + (y + 0.018) * 0.55 + Math.abs(x) * 0.12);
         }
       }
