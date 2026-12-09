@@ -1749,6 +1749,8 @@ export class PapierFlora3DController {
       stemGroup.add(flower3D);
 
       // 初始螺旋插花落点（增强左右与前后行程，让用户点「左侧/居中/右侧/前排/后排」肉眼立即可见！）
+      // 后排额外加深：layer 0 再往后退一段，避免「后排」只是略靠后、肉眼几乎看不出
+      const backPush = st.layer === 0 ? 1 : 0;
       let spiralWaistX = isBouquetNuage
         ? st.x * 0.16 * wrapScaleX
         : isRoundHatbox
@@ -1757,12 +1759,12 @@ export class PapierFlora3DController {
         ? st.x * 0.44 * bagScaleX
         : st.x * 0.20 * cardScaleX;
       let layerZ = isBouquetNuage
-        ? (st.layer - 1) * 0.085 * wrapScaleZ - 0.03 * wrapScaleZ
+        ? (st.layer - 1) * 0.085 * wrapScaleZ - 0.03 * wrapScaleZ - backPush * 0.11 * wrapScaleZ
         : isRoundHatbox
-        ? (st.layer - 1) * 0.155 * hatScale - 0.02 * hatScale
+        ? (st.layer - 1) * 0.155 * hatScale - 0.02 * hatScale - backPush * 0.20 * hatScale
         : isFloralBag
-        ? (st.layer - 1) * 0.11 * bagScaleZ - 0.015 * bagScaleZ
-        : zOffsetBase + (st.layer - 1) * 0.068 * cardScaleZ - 0.012 * cardScaleZ;
+        ? (st.layer - 1) * 0.11 * bagScaleZ - 0.015 * bagScaleZ - backPush * 0.15 * bagScaleZ
+        : zOffsetBase + (st.layer - 1) * 0.068 * cardScaleZ - 0.012 * cardScaleZ - backPush * 0.10 * cardScaleZ;
 
       const isShortPick =
         st.botanicalId === 'gilded_pinecone' ||

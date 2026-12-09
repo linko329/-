@@ -330,15 +330,15 @@ export function BotanicalStage({
     const name = BOTANICAL_MAP[targetStem.botanicalId]?.name || '这枝花';
 
     if (zone === 'auto') {
-      // 自动错开：把这枝花重新算一个远离同类、填补空隙的落位
-      const others = stemsRef.current.filter((s) => s.uid !== targetStem.uid);
-      const placed = pickSmartPlacement(targetStem.botanicalId, others, 'auto');
-      updateStemPosition(
-        targetStem.uid,
-        { x: placed.x, y: placed.y, layer: placed.layer },
-        true
-      );
-      onNotify?.(`已把《${name}》自动错开到远离同类的新落位（不满意可点「撤回」）`);
+      // 自动错开：把这枝花的同类花全部重新打散排布（同类不足 2 枝时没有可错开的对象）
+      const sameCount = stemsRef.current.filter(
+        (s) => s.botanicalId === targetStem.botanicalId
+      ).length;
+      if (sameCount < 2) {
+        onNotify?.(`《${name}》只有 1 枝，没有同类花可错开（再插一枝同款试试）`);
+        return;
+      }
+      staggerSameSpecies(targetStem.botanicalId);
       return;
     }
 
@@ -351,7 +351,7 @@ export function BotanicalStage({
         ? { x: 0 }
         : zone === 'front'
         ? { layer: 2, y: Math.min(targetStem.y, 0.46) }
-        : { layer: 0, y: Math.max(targetStem.y, 0.84) };
+        : { layer: 0, y: Math.max(targetStem.y, 0.92) };
     updateStemPosition(targetStem.uid, patch, true);
     onNotify?.(`已把《${name}》移到「${zLabel}」（不满意可点「撤回」）`);
   };
